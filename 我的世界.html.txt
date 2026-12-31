@@ -1,0 +1,1719 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>我的世界ai代码版</title>
+<style>
+  #mobileControls { display: none; position: fixed; inset: 0; pointer-events: none; z-index: 15; }
+  .mPad { position: fixed; bottom: 84px; left: 16px; display: grid; grid-template-columns: repeat(3, 46px); grid-template-rows: repeat(2, 46px); gap: 6px; pointer-events: auto; }
+  .mActs { position: fixed; bottom: 84px; right: 16px; display: flex; flex-direction: column; gap: 8px; pointer-events: auto; }
+  .mBtn { background: rgba(0,0,0,0.45); border: 2px solid rgba(255,255,255,0.65); border-radius: 10px; color: #fff; font-size: 14px; font-weight: bold; display: flex; align-items: center; justify-content: center; user-select: none; touch-action: none; }
+  .mBtn:active { background: rgba(255,255,255,0.35); }
+  body { margin: 0; overflow: hidden; font-family: sans-serif; user-select: none; background: #87ceeb; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #crosshair { position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%); pointer-events: none; color: #fff; font-size: 20px; text-shadow: 1px 1px 2px #000; }
+  #mineWrap { display: none; position: fixed; top: 54%; left: 50%; transform: translateX(-50%); width: 110px; height: 8px; background: rgba(0,0,0,0.7); border: 1px solid #fff; border-radius: 4px; overflow: hidden; pointer-events: none; }
+  #mineFill { width: 0%; height: 100%; background: #ffeb3b; }
+  #bars { position: fixed; bottom: 66px; left: 50%; transform: translateX(-50%); display: none; gap: 16px; background: rgba(0,0,0,0.68); padding: 4px 12px; border-radius: 6px; color: #fff; font-size: 12px; font-weight: bold; }
+  #hud { position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; background: rgba(0,0,0,0.78); padding: 5px; border-radius: 8px; }
+  .slot { position: relative; width: 44px; height: 44px; border: 2px solid #555; border-radius: 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; font-size: 10px; font-weight: bold; text-shadow: 1px 1px 1px #000; cursor: pointer; text-align: center; line-height: 1.1; }
+  .cnt { position: absolute; right: 2px; bottom: 1px; font-size: 10px; color: #ffeb3b; }
+  .dur { position: absolute; left: 2px; bottom: 1px; font-size: 9px; color: #80deea; }
+  .active { border-color: #fff; transform: scale(1.12); box-shadow: 0 0 6px rgba(255,255,255,0.7); }
+  #bagBtn { background: #4a3520; border-color: #c69c6d; }
+  #status { position: fixed; top: 8px; right: 8px; background: rgba(0,0,0,0.55); color: #ffeb3b; padding: 5px 10px; border-radius: 5px; font-size: 12px; font-weight: bold; }
+  #help { position: fixed; top: 8px; left: 8px; background: rgba(0,0,0,0.5); color: #eee; padding: 5px 9px; border-radius: 5px; font-size: 11px; line-height: 1.45; }
+  .modal { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%); background: rgba(24,24,24,0.96); border: 4px solid #888; border-radius: 10px; padding: 14px; color: #fff; z-index: 20; width: 420px; text-align: center; }
+  #handCraftBox { background: #2c251d; border: 2px solid #8b5a2b; border-radius: 6px; padding: 8px; margin-bottom: 10px; }
+  #handCraftList { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin-top: 6px; }
+  .hcBtn { background: #4e342e; border: 1px solid #d7ccc8; border-radius: 4px; padding: 5px 8px; color: #ffeb3b; font-size: 11px; font-weight: bold; cursor: pointer; }
+  .hcBtn:hover { background: #6d4c41; }
+  .hcDisabled { opacity: 0.4; cursor: not-allowed; }
+  #invGrid { display: grid; grid-template-columns: repeat(5,1fr); gap: 6px; margin-top: 8px; max-height: 240px; overflow-y: auto; }
+  .invItem { height: 46px; border: 2px solid #666; border-radius: 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 10px; font-weight: bold; cursor: pointer; text-shadow: 1px 1px 1px #000; }
+  .invItem:hover { border-color: #fff; transform: scale(1.05); }
+  #craftList { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; max-height: 310px; overflow-y: auto; }
+  .recipeRow { display: flex; justify-content: space-between; align-items: center; background: #333; border: 2px solid #555; border-radius: 6px; padding: 6px 10px; font-size: 11px; cursor: pointer; }
+  .recipeRow:hover { border-color: #ffeb3b; background: #3d3d3d; }
+  .recipeDisabled { opacity: 0.45; cursor: not-allowed; }
+  #sleepOverlay, #deathOverlay { display: none; position: fixed; inset: 0; background: rgba(5,8,20,0.94); color: #fff; font-size: 20px; font-weight: bold; align-items: center; justify-content: center; flex-direction: column; gap: 14px; z-index: 30; }
+  #deathOverlay { background: rgba(65,10,10,0.94); }
+  .deathBtn { padding: 10px 18px; border-radius: 6px; border: 2px solid #fff; font-size: 14px; font-weight: bold; cursor: pointer; color: #fff; width: 290px; }
+  #sleepBarWrap { width: 220px; height: 10px; background: #222; border: 2px solid #666; border-radius: 6px; overflow: hidden; }
+  #sleepBarFill { width: 0%; height: 100%; background: linear-gradient(90deg,#5c6bc0,#ffca28); }
+</style>
+</head>
+<body>
+<div id="help">WASD移动 | 空格跳跃 | 拖动旋转(不误挖) | 按住左键挖掘 | <b>Q丢弃(5秒销毁)</b><br>右键放方块/开关门/工作台/播种/睡觉 | <b>B背包(内含徒手合成)</b> | <b>L切换生存/创造</b></div>
+<div id="status">创造模式 | 第1天 08:00 白天</div><div id="crosshair">+</div>
+  <div id="compassHud" style="display:none;position:fixed;top:38px;right:8px;background:rgba(0,0,0,0.6);color:#80deea;padding:4px 10px;border-radius:5px;font-size:12px;font-weight:bold;">指南针: 未绑定磁石</div>
+<div id="mineWrap"><div id="mineFill"></div></div>
+<div id="sleepOverlay"><div id="sleepIcon" style="font-size:28px;">[夜]</div><div>Zzz... 正在安稳入睡...</div><div id="sleepBarWrap"><div id="sleepBarFill"></div></div></div>
+<div id="deathOverlay">
+  <div style="font-size:28px;color:#ff5252;">你阵亡了！</div>
+  <div id="deathReason" style="font-size:14px;color:#ffcdd2;">探险途中不幸遇难</div>
+  <button class="deathBtn" id="respawnDropBtn" style="background:#b71c1c;">1. 掉落全部物品并返回起点</button>
+  <button class="deathBtn" id="respawnKeepBtn" style="background:#00838f;">2. 支付 10 颗钻石矿原地保留复活</button>
+</div>
+<div id="invModal" class="modal">
+  <div id="handCraftBox"><div style="font-size:12px;color:#ffcc80;font-weight:bold;">随身徒手合成（无需工作台）</div><div id="handCraftList"></div></div>
+  <div id="invTitle" style="font-size:13px;font-weight:bold;">背包</div>
+  <div id="invGrid"></div>
+  <div style="margin-top:8px;font-size:11px;color:#ccc;">点击下方物品放入当前快捷栏 | 再按 <b>B 键</b> 关闭</div>
+</div>
+<div id="craftModal" class="modal"><div style="font-size:14px;font-weight:bold;color:#ffeb3b;">工作台合成（点击配方立即制作）</div><div id="craftList"></div><button onclick="toggleCraft(false)" style="margin-top:10px;padding:6px 14px;background:#8b5a2b;color:#fff;border:1px solid #fff;border-radius:4px;cursor:pointer;font-weight:bold;">关闭并继续游戏</button></div>
+  <div id="tradeModal" class="modal"><div style="font-size:14px;font-weight:bold;color:#69f0ae;">村民交易（点击立即兑换）</div><div id="tradeList" style="display:flex;flex-direction:column;gap:6px;margin-top:10px;"></div><button onclick="toggleTrade(false)" style="margin-top:10px;padding:6px 14px;background:#2e7d32;color:#fff;border:1px solid #fff;border-radius:4px;cursor:pointer;font-weight:bold;">关闭并继续游戏</button></div>
+  <div id="chestModal" class="modal">
+  <div style="font-size:14px;font-weight:bold;color:#ffcc80;">储物箱（点击下方物品存入 / 点击上方物品取出）</div>
+  <div style="font-size:11px;color:#ccc;margin-top:6px;">箱子内物品：</div>
+  <div id="chestGrid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:4px;max-height:110px;overflow-y:auto;background:#1a1a1a;padding:6px;border-radius:4px;"></div>
+  <div style="font-size:11px;color:#ccc;margin-top:8px;">你的背包（点击存入 1 个）：</div>
+  <div id="chestBagGrid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:4px;max-height:110px;overflow-y:auto;background:#1a1a1a;padding:6px;border-radius:4px;"></div>
+  <button onclick="toggleChest(false)" style="margin-top:10px;padding:6px 14px;background:#8d5524;color:#fff;border:1px solid #fff;border-radius:4px;cursor:pointer;font-weight:bold;">关闭并继续游戏</button>
+</div>
+<div id="furnaceModal" class="modal">
+  <div style="font-size:14px;font-weight:bold;color:#ffab40;">熔炉烧炼（点击配方立即烧炼）</div>
+  <div id="furnaceList" style="display:flex;flex-direction:column;gap:6px;margin-top:10px;"></div>
+  <button onclick="toggleFurnace(false)" style="margin-top:10px;padding:6px 14px;background:#616161;color:#fff;border:1px solid #fff;border-radius:4px;cursor:pointer;font-weight:bold;">关闭并继续游戏</button>
+</div>
+<div id="bars"><span id="hpBar">生命: 20/20</span><span id="foodBar">饱食: 18/20</span><span id="armorBar">护甲: 0</span></div>
+<div id="hud">
+  <div class="slot active" data-slot="0"></div><div class="slot" data-slot="1"></div><div class="slot" data-slot="2"></div>
+  <div class="slot" data-slot="3"></div><div class="slot" data-slot="4"></div><div class="slot" data-slot="5"></div>
+  <div class="slot" data-slot="6"></div><div class="slot" data-slot="7"></div><div class="slot" data-slot="8"></div>
+  <div class="slot" id="bagBtn">背包<br>(B)</div>
+</div>
+<canvas id="game"></canvas>
+  <div id="mobileControls">
+  <div class="mPad">
+    <div></div>
+    <div class="mBtn" data-key="KeyW">▲</div>
+    <div></div>
+    <div class="mBtn" data-key="KeyA">◀</div>
+    <div class="mBtn" data-key="KeyS">▼</div>
+    <div class="mBtn" data-key="KeyD">▶</div>
+  </div>
+<div class="mActs">
+    <div class="mBtn" style="width:76px;height:36px;" id="mModeBtn">生存</div>
+    <div class="mBtn" style="width:76px;height:36px;" id="mFlyBtn">飞行</div>
+    <div class="mBtn" style="width:76px;height:38px;" data-key="KeyR">疾跑</div>
+    <div class="mBtn" style="width:76px;height:38px;" data-key="Space">▲跳/升</div>
+    <div class="mBtn" style="width:76px;height:38px;" data-key="ShiftLeft">▼降/潜行</div>
+  </div>
+</div>
+<script>
+const canvas = document.getElementById('game'), ctx = canvas.getContext('2d');
+const statusEl = document.getElementById('status'), invModal = document.getElementById('invModal'), invGrid = document.getElementById('invGrid');
+const craftModal = document.getElementById('craftModal'), craftList = document.getElementById('craftList');
+const mineWrap = document.getElementById('mineWrap'), mineFill = document.getElementById('mineFill');
+const sleepOverlay = document.getElementById('sleepOverlay'), sleepBarFill = document.getElementById('sleepBarFill');
+const deathOverlay = document.getElementById('deathOverlay'), deathReasonEl = document.getElementById('deathReason');
+const barsEl = document.getElementById('bars'), hpBarEl = document.getElementById('hpBar'), foodBarEl = document.getElementById('foodBar');
+function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+window.addEventListener('resize', resize); resize();
+const columns = new Map(), generatedCols = new Set(), fluidQueue = new Array(), drops = new Array();
+const colKey = (x, z) => x + ',' + z;
+const getCol = (x, z) => { let c = columns.get(colKey(x, z)); if (!c) { c = new Map(); columns.set(colKey(x, z), c); } return c; };
+const getBlock = (x, y, z) => columns.get(colKey(x, z))?.get(y);
+const isSolidAt = (x, y, z) => {
+  const b = getBlock(x, y, z);
+  if (!b || b.t === 8 || b.t === 9 || b.t === 45 || b.t === 46) return false;
+  if ((b.t === 42 || b.t === 43) && b.extra && b.extra.open) return false;
+  return true;
+};
+function setBlock(x, y, z, t, level = 0, falling = false, extra = null, isCreativePlaced = false) {
+  const ex = isCreativePlaced ? Object.assign({}, extra, { creative: true }) : extra;
+  const b = { x, y, z, t, level, falling, extra: ex };
+  getCol(x, z).set(y, b);
+  if (t === 8 || t === 9) fluidQueue.push(b);
+}
+function wakeNeighbors(x, y, z) { const dirs = Array.of(Array.of(0,1,0),Array.of(0,-1,0),Array.of(1,0,0),Array.of(-1,0,0),Array.of(0,0,1),Array.of(0,0,-1)); for (let i = 0; i < 6; i++) { const d = dirs.at(i), nb = getBlock(x + d.at(0), y + d.at(1), z + d.at(2)); if (nb && (nb.t === 8 || nb.t === 9)) fluidQueue.push(nb); } }
+function delBlock(x, y, z) {
+  const b = getBlock(x, y, z); if (!b) return;
+  columns.get(colKey(x, z))?.delete(y);
+  if ((b.t === 24 || b.t === 25) && b.extra) columns.get(colKey(b.extra.px, b.extra.pz))?.delete(y);
+  if (b.t === 42) columns.get(colKey(x, z))?.delete(y + 1);
+  if (b.t === 43) columns.get(colKey(x, z))?.delete(y - 1);
+  wakeNeighbors(x, y, z);
+}
+const BLOCKS = Array.of(
+  { name: '草方块', bg: '#559933', r: 93, g: 168, b: 50, sr: 112, sg: 80, sb: 48, tex: 'grass', hard: 40 },
+  { name: '圆石', bg: '#777777', r: 130, g: 130, b: 130, tex: 'stone', hard: 280, needPick: true },
+  { name: '橡木原木', bg: '#7a5230', r: 122, g: 82, b: 48, tex: 'planks', hard: 65 },
+  { name: '白桦木', bg: '#d9cba3', r: 222, g: 208, b: 168, tex: 'planks', hard: 65 },
+  { name: '红砖块', bg: '#a84332', r: 178, g: 72, b: 54, tex: 'bricks', hard: 120 },
+  { name: '石砖', bg: '#8a8d91', r: 145, g: 148, b: 153, tex: 'bricks', hard: 280, needPick: true },
+  { name: '书架', bg: '#8f6234', r: 165, g: 118, b: 68, tex: 'books', hard: 60 },
+  { name: '玻璃', bg: 'rgba(200,245,255,0.55)', r: 215, g: 248, b: 255, a: 0.34, tex: 'glass', hard: 25 },
+  { name: '水桶', bg: 'rgba(40,150,255,0.8)', r: 40, g: 155, b: 255, a: 0.58, tex: 'water', hard: 10 },
+  { name: '岩浆桶', bg: '#e63e00', r: 225, g: 62, b: 10, glow: true, tex: 'lava', hard: 10 },
+  { name: '钻石矿', bg: '#2cb5b5', r: 120, g: 125, b: 128, spot: '#3cf5f5', tex: 'ore', hard: 360, needPick: true },
+  { name: '金矿石', bg: '#b59a2c', r: 120, g: 120, b: 120, spot: '#ffd700', tex: 'ore', hard: 320, needPick: true },
+  { name: '铁矿石', bg: '#a88c74', r: 120, g: 120, b: 120, spot: '#e6be9a', tex: 'ore', hard: 300, needPick: true },
+  { name: '煤矿石', bg: '#444444', r: 115, g: 115, b: 115, spot: '#1a1a1a', tex: 'ore', hard: 260, needPick: true },
+  { name: '钻石块', bg: '#33dddd', r: 75, g: 238, b: 238, tex: 'block', hard: 360, needPick: true },
+  { name: '黑曜石', bg: '#2c1e38', r: 45, g: 30, b: 58, tex: 'stone', hard: 600, needPick: true },
+  { name: '沙子', bg: '#e6d690', r: 232, g: 216, b: 148, tex: 'noise', hard: 32 },
+  { name: '雪块', bg: '#f2f7fa', r: 245, g: 250, b: 255, tex: 'noise', hard: 32 },
+  { name: '树叶', bg: '#3d8226', r: 62, g: 138, b: 38, tex: 'stone', hard: 22 },
+  { name: '萤石灯', bg: '#ffdd66', r: 255, g: 225, b: 105, glow: true, tex: 'block', hard: 30 },
+  { name: 'TNT', bg: '#d93829', r: 220, g: 56, b: 41, tex: 'tnt', hard: 20 },
+  { name: '打火石', bg: '#ff7722', isTool: true },
+  { name: '仙人掌', bg: '#2e7d32', r: 46, g: 125, b: 50, tex: 'cactus', hard: 30 },
+  { name: '砂岩', bg: '#d9c582', r: 217, g: 197, b: 130, tex: 'bricks', hard: 220, needPick: true },
+  { name: '两格床', bg: '#c0392b', r: 205, g: 45, b: 45, tex: 'bedHead', hard: 30 },
+  { name: '床尾', bg: '#c0392b', r: 205, g: 45, b: 45, tex: 'bedFoot', hideInv: true, hard: 30 },
+  { name: '钻石镐', bg: '#00acc1', isPickaxe: true, mineSpeed: 6.5, maxDur: 300 },
+  { name: '钻石剑', bg: '#29b6f6', isSword: true, dmg: 8, maxDur: 300 },
+  { name: '刷猪蛋', bg: '#2b2b2b', isEgg: 'pig', shell: '#f59eb6', spot1: '#d14d72' },
+  { name: '苦力怕蛋', bg: '#2b2b2b', isEgg: 'creeper', shell: '#48c43d', spot1: '#141414' },
+  { name: '村民蛋', bg: '#2b2b2b', isEgg: 'villager', shell: '#7a4928', spot1: '#38b845' },
+  { name: '红苹果', bg: '#c62828', r: 220, g: 45, b: 45, food: 4 },
+  { name: '面包', bg: '#b87d32', r: 205, g: 145, b: 65, food: 6 },
+  { name: '生猪排', bg: '#d8707a', r: 230, g: 125, b: 135, food: 5 },
+  { name: '烤鸡腿', bg: '#a0522d', r: 185, g: 100, b: 50, food: 8 },
+  { name: '绿宝石', bg: '#1b8a4b', r: 40, g: 210, b: 110, isItem: true },
+  { name: '工作台', bg: '#8b5a2b', r: 158, g: 102, b: 48, tex: 'craft', hard: 55 },
+  { name: '石镐', bg: '#78909c', isPickaxe: true, mineSpeed: 4.0, maxDur: 80 },
+  { name: '石剑', bg: '#90a4ae', isSword: true, dmg: 6, maxDur: 80 },
+  { name: '金苹果', bg: '#f9a825', r: 255, g: 215, b: 0, food: 20 },
+  { name: '木镐', bg: '#9e7348', isPickaxe: true, mineSpeed: 2.5, maxDur: 30 },
+  { name: '橡木板', bg: '#b8864f', r: 184, g: 134, b: 79, tex: 'planks', hard: 50 },
+  { name: '橡木门', bg: '#795548', r: 141, g: 110, b: 99, tex: 'door', hard: 50 },
+  { name: '门顶', bg: '#795548', r: 141, g: 110, b: 99, tex: 'door', hideInv: true, hard: 50 },
+  { name: '耕地', bg: '#5d4037', r: 93, g: 64, b: 55, tex: 'farm', hard: 35 },
+  { name: '果蔬幼苗', bg: '#689f38', r: 124, g: 179, b: 66, tex: 'crop', hard: 10, hideInv: true },
+   { name: '成熟果蔬', bg: '#e65100', r: 245, g: 124, b: 0, tex: 'crop', hard: 12, food: 5, isCrop: true },
+  { name: '果蔬种子', bg: '#8bc34a', r: 139, g: 195, b: 74, isSeed: true },
+  { name: '新鲜甜果', bg: '#d84315', r: 230, g: 81, b: 0, food: 5 },
+  { name: '箱子', bg: '#8d5524', r: 160, g: 105, b: 50, tex: 'chest', hard: 45 },
+{ name: '熔炉', bg: '#616161', r: 105, g: 105, b: 105, tex: 'furnace', hard: 180, needPick: true },
+  { name: '磁石', bg: '#546e7a', r: 84, g: 110, b: 122, tex: 'lodestone', hard: 220, needPick: true },
+  { name: '火把', bg: '#ffb300', r: 255, g: 200, b: 60, glow: true, tex: 'torch', hard: 5 },
+  { name: '指南针', bg: '#37474f', isCompass: true, isItem: true },
+  { name: '弓', bg: '#8d6e63', isBow: true, isTool: true },
+  { name: '铁胸甲', bg: '#cfd8dc', isArmor: true, def: 6, isItem: true },
+  { name: '钻石胸甲', bg: '#26c6da', isArmor: true, def: 12, isItem: true },
+  { name: '基岩', bg: '#333333', r: 52, g: 52, b: 52, tex: 'stone', unbreakable: true }
+);
+
+const HAND_RECIPES = Array.of(
+  { out: 41, outCnt: 4, cost: Array.of(Array.of(2, 1)) },
+  { out: 36, outCnt: 1, cost: Array.of(Array.of(41, 4)) }
+);
+const RECIPES = Array.of(
+  { out: 51, outCnt: 1, cost: Array.of(Array.of(5, 8), Array.of(12, 1)) }, // 8石砖+1铁矿 -> 磁石
+  { out: 52, outCnt: 4, cost: Array.of(Array.of(41, 1), Array.of(13, 1)) }, // 1木板+1煤矿 -> 4火把
+  { out: 53, outCnt: 1, cost: Array.of(Array.of(12, 4), Array.of(13, 1)) }, // 4铁矿+1煤矿 -> 指南针
+  { out: 54, outCnt: 1, cost: Array.of(Array.of(41, 3), Array.of(2, 2)) },  // 3木板+2原木 -> 弓
+  { out: 55, outCnt: 1, cost: Array.of(Array.of(12, 8)) },                  // 8铁矿 -> 铁胸甲
+  { out: 56, outCnt: 1, cost: Array.of(Array.of(10, 8)) },                  // 8钻石矿 -> 钻石胸甲
+  { out: 49, outCnt: 1, cost: Array.of(Array.of(41, 8)) }, 
+{ out: 50, outCnt: 1, cost: Array.of(Array.of(1, 8)) },  
+  { out: 41, outCnt: 4, cost: Array.of(Array.of(2, 1)) },
+  { out: 36, outCnt: 1, cost: Array.of(Array.of(41, 4)) },
+  { out: 42, outCnt: 1, cost: Array.of(Array.of(41, 6)) },
+  { out: 40, outCnt: 1, cost: Array.of(Array.of(41, 5)) },
+  { out: 37, outCnt: 1, cost: Array.of(Array.of(1, 3), Array.of(41, 2)) },
+  { out: 38, outCnt: 1, cost: Array.of(Array.of(1, 2), Array.of(41, 1)) },
+  { out: 26, outCnt: 1, cost: Array.of(Array.of(10, 3), Array.of(41, 2)) },
+  { out: 27, outCnt: 1, cost: Array.of(Array.of(10, 2), Array.of(41, 1)) },
+  { out: 24, outCnt: 1, cost: Array.of(Array.of(18, 3), Array.of(41, 3)) },
+  { out: 20, outCnt: 1, cost: Array.of(Array.of(16, 4), Array.of(13, 1)) },
+  { out: 39, outCnt: 1, cost: Array.of(Array.of(11, 1), Array.of(31, 1)) }
+);
+
+const creativeHotbar = Array.of(0, 1, 41, 36, 42, 26, 24, 47, 28);
+const survivalHotbar = Array.of(31, 32, -1, -1, -1, -1, -1, -1, -1);
+const survBag = new Map(), toolDur = new Map();
+survBag.set(31, 3); survBag.set(32, 2);
+let activeSlot = 0, bagOpen = false, craftOpen = false, isSleeping = false, isSurvival = false, isDead = false;
+  let homeLodestone = null; // 绑定的磁石坐标 {x, y, z}
+let equippedArmor = 0;    // 当前穿戴护甲值 (0 / 6 / 12)
+let weather = 'clear', weatherTimer = 1800; // 天气: 'clear' | 'rain'
+const arrows = new Array(); // 飞行的箭矢
+const armorBarEl = document.getElementById('armorBar'), compassHud = document.getElementById('compassHud');
+let dayCount = 1, gameTime = 8.0, playerHp = 20, playerFood = 18, hungerEx = 0, statusLock = 0, lavaTick = 0, cactusTick = 0;
+const curHotbar = () => isSurvival ? survivalHotbar : creativeHotbar;
+const getCount = idx => (idx < 0) ? 0 : (survBag.get(idx) || 0);
+function addCount(idx, delta) {
+  if (idx < 0) return;
+  const b = BLOCKS.at(idx), n = Math.max(0, (survBag.get(idx) || 0) + delta);
+  if (n === 0) { survBag.delete(idx); toolDur.delete(idx); }
+  else { survBag.set(idx, n); if (b.maxDur && !toolDur.has(idx)) toolDur.set(idx, b.maxDur); }
+}
+function useToolDurability(idx) {
+  if (!isSurvival || idx < 0) return;
+  const b = BLOCKS.at(idx);
+  if (!b.maxDur) return;
+  const cur = (toolDur.get(idx) || b.maxDur) - 1;
+  if (cur <= 0) {
+    addCount(idx, -1); toolDur.delete(idx);
+    if (getCount(idx) > 0) toolDur.set(idx, b.maxDur);
+    else curHotbar().splice(activeSlot, 1, -1);
+    notify(b.name + ' 耐久耗尽已损坏！', 1600);
+  } else toolDur.set(idx, cur);
+  renderHUD();
+}
+function addExhaustion(v) {
+  if (!isSurvival) return;
+  hungerEx += v;
+  if (hungerEx >= 100) {
+    hungerEx -= 100;
+    if (playerFood > 0) { playerFood--; if (playerFood >= 15 && playerHp < 20) playerHp++; updateBars(); }
+    else if (playerHp > 1) damagePlayer(1, '饥饿扣血，快吃点食物！');
+  }
+}
+function damagePlayer(dmg, reason) {
+  if (equippedArmor > 0) dmg = Math.max(1, Math.round(dmg * (1 - equippedArmor * 0.04)));
+  if (!isSurvival || isDead) return;
+  playerHp = Math.max(0, playerHp - dmg);
+  updateBars();armorBarEl.textContent = '护甲: ' + equippedArmor;
+  if (reason) notify(reason, 1200);
+  if (playerHp <= 0) {
+    isDead = true; isMining = false; isEating = false;
+    deathReasonEl.textContent = reason || '探险途中不幸遇难';
+    const dCnt = getCount(10);
+    const keepBtn = document.getElementById('respawnKeepBtn');
+    keepBtn.textContent = '2. 支付 10 颗钻石矿原地保留复活（当前: ' + dCnt + '）';
+    keepBtn.style.opacity = dCnt >= 10 ? '1' : '0.45';
+    document.exitPointerLock();
+    deathOverlay.style.display = 'flex';
+  }
+}
+document.getElementById('respawnDropBtn').onclick = () => {
+  survBag.forEach((cnt, idx) => { for (let k = 0; k < cnt; k++) spawnDrop(camX + (Math.random()-0.5)*2, camY, camZ + (Math.random()-0.5)*2, idx, 60); });
+  survBag.clear(); toolDur.clear(); survivalHotbar.fill(-1);
+  playerHp = 20; playerFood = 18; playerO2 = 10; camX = 0; camY = 6; camZ = 8; velY = 0;
+  isDead = false; deathOverlay.style.display = 'none'; updateBars(); renderHUD();
+  notify('已掉落全部物品并返回出生点', 2200);
+};
+document.getElementById('respawnKeepBtn').onclick = () => {
+  if (getCount(10) < 10) { notify('钻石矿不足 10 颗！', 1400); return; }
+  addCount(10, -10);
+  if (getCount(10) === 0) { const i = survivalHotbar.indexOf(10); if (i !== -1) survivalHotbar.splice(i, 1, -1); }
+  playerHp = 20; playerFood = 18; playerO2 = 10; velY = 0;
+  isDead = false; deathOverlay.style.display = 'none'; updateBars(); renderHUD();
+  notify('消耗 10 颗钻石矿原地满血复活！', 2200);
+};
+function updateBars() { hpBarEl.textContent = '生命: ' + playerHp + '/20'; foodBarEl.textContent = '饱食: ' + playerFood + '/20'; }
+function spawnDrop(x, y, z, itemIdx, delay = 0, vx = 0, vz = 0) {
+  const pal = BLOCKS.at(itemIdx);
+  drops.push({ x, y, z, t: itemIdx, r: pal.r || 200, g: pal.g || 200, b: pal.b || 200, vy: 0.14, vx, vz, delay, despawn: 300, phase: Math.random() * 6 });
+}
+function dropHeldItem() {
+  const hb = curHotbar(), itemIdx = hb.at(activeSlot);
+  if (itemIdx < 0) return;
+  if (isSurvival && getCount(itemIdx) <= 0) return;
+  const px = camX - Math.sin(yaw) * 0.9, pz = camZ - Math.cos(yaw) * 0.9;
+  spawnDrop(px, camY - 0.3, pz, itemIdx, 95, -Math.sin(yaw) * 0.08, -Math.cos(yaw) * 0.08);
+  if (isSurvival) {
+    addCount(itemIdx, -1);
+    if (getCount(itemIdx) === 0) hb.splice(activeSlot, 1, -1);
+    renderHUD();
+  }
+  notify('丢弃 1 个 ' + BLOCKS.at(itemIdx).name + '（5秒未拾取自动销毁）', 1300);
+}
+function eggSVG(b, p) { return '<svg width="20" height="22" viewBox="0 0 22 26"><path d="M11 1 C4.5 1 2 9.5 2 16.5 C2 22 5.5 25 11 25 C16.5 25 20 22 20 16.5 C20 9.5 17.5 1 11 1 Z" fill="' + b.shell + '" stroke="#000" stroke-width="1.5"/><ellipse cx="7.5" cy="9.5" rx="2.6" ry="3.4" fill="' + b.spot1 + '" transform="rotate(-18 7.5 9.5)"/><circle cx="14.5" cy="15" r="2.8" fill="' + b.spot1 + '"/></svg><div>' + p + b.name + '</div>'; }
+function renderHUD() {
+  const hb = curHotbar();
+  document.querySelectorAll('.slot').forEach(el => {
+    if (el.id === 'bagBtn') return;
+    const idx = Number(el.dataset.slot), itemIdx = hb.at(idx);
+    if (itemIdx < 0) {
+      el.innerHTML = (idx + 1) + '.空'; el.style.background = '#252525'; el.style.opacity = '0.55';
+      el.classList.toggle('active', idx === activeSlot); return;
+    }
+    const b = BLOCKS.at(itemIdx), cnt = getCount(itemIdx);
+    const showCnt = isSurvival ? '<span class="cnt">' + cnt + '</span>' : '';
+    const showDur = (isSurvival && b.maxDur) ? '<span class="dur">' + (toolDur.get(itemIdx) || b.maxDur) + '</span>' : '';
+    el.innerHTML = (b.isEgg ? eggSVG(b, (idx+1)+'.') : ((idx+1)+'.'+b.name)) + showCnt + showDur;
+    el.style.background = (isSurvival && cnt === 0) ? '#2a2a2a' : b.bg;
+    el.style.opacity = (isSurvival && cnt === 0) ? '0.45' : '1';
+    el.classList.toggle('active', idx === activeSlot);
+  });
+}
+function craftOne(r) {
+  let ok = !isSurvival;
+  if (isSurvival) {
+    ok = true;
+    for (let i = 0; i < r.cost.length; i++) if (getCount(r.cost.at(i).at(0)) < r.cost.at(i).at(1)) { ok = false; break; }
+  }
+  if (!ok) { notify('材料不足！先撸树把橡木原木分解成橡木板', 1500); return; }
+  if (isSurvival) {
+    for (let i = 0; i < r.cost.length; i++) addCount(r.cost.at(i).at(0), -r.cost.at(i).at(1));
+    addCount(r.out, r.outCnt);
+  }
+  const hb = curHotbar();
+  if (!hb.includes(r.out)) {
+    const emp = hb.indexOf(-1);
+    hb.splice(emp !== -1 ? emp : activeSlot, 1, r.out);
+  }
+  renderHUD();
+  if (bagOpen) rebuildBag();
+  if (craftOpen) rebuildCraft();
+  notify('成功合成：' + BLOCKS.at(r.out).name + ' x' + r.outCnt + '！', 1600);
+}
+function rebuildBag() {
+  const hcList = document.getElementById('handCraftList');
+  hcList.innerHTML = '';
+  HAND_RECIPES.forEach(r => {
+    let ok = !isSurvival;
+    if (isSurvival) { ok = true; for (let i = 0; i < r.cost.length; i++) if (getCount(r.cost.at(i).at(0)) < r.cost.at(i).at(1)) ok = false; }
+    const costTxt = r.cost.map(c => BLOCKS.at(c.at(0)).name + 'x' + c.at(1)).join('+');
+    const btn = document.createElement('div');
+    btn.className = 'hcBtn' + (ok ? '' : ' hcDisabled');
+    btn.textContent = BLOCKS.at(r.out).name + 'x' + r.outCnt + ' (' + costTxt + ')';
+    btn.onclick = () => craftOne(r);
+    hcList.appendChild(btn);
+  });
+  invGrid.innerHTML = '';
+  document.getElementById('invTitle').textContent = isSurvival ? '生存背包（点击放入快捷栏）' : '创造背包（无限供应）';
+  BLOCKS.forEach((b, i) => {
+    if (b.hideInv) return;
+    if (isSurvival && getCount(i) <= 0) return;
+    const d = document.createElement('div'); d.className = 'invItem'; d.style.background = b.bg;
+    const suffix = isSurvival ? ' (' + getCount(i) + ')' : '';
+    d.innerHTML = b.isEgg ? eggSVG(b, '') : (b.name + suffix);
+    d.onclick = () => { curHotbar().splice(activeSlot, 1, i); renderHUD(); toggleBag(false); };
+    invGrid.appendChild(d);
+  });
+}
+function rebuildCraft() {
+  craftList.innerHTML = '';
+  RECIPES.forEach(r => {
+    const outB = BLOCKS.at(r.out);
+    let canCraft = !isSurvival;
+    if (isSurvival) {
+      canCraft = true;
+      for (let i = 0; i < r.cost.length; i++) if (getCount(r.cost.at(i).at(0)) < r.cost.at(i).at(1)) { canCraft = false; break; }
+    }
+    const costTxt = r.cost.map(c => BLOCKS.at(c.at(0)).name + 'x' + c.at(1)).join(' + ');
+    const row = document.createElement('div');
+    row.className = 'recipeRow' + (canCraft ? '' : ' recipeDisabled');
+    row.innerHTML = '<span><b>' + outB.name + ' x' + r.outCnt + '</b></span><span style="color:#ccc;">需要: ' + costTxt + '</span>';
+    row.onclick = () => craftOne(r);
+    craftList.appendChild(row);
+  });
+}
+rebuildBag(); renderHUD();
+const toggleBag = s => {
+  bagOpen = s !== undefined ? s : !bagOpen;
+  if (bagOpen) { toggleCraft(false); toggleTrade(false); rebuildBag(); document.exitPointerLock(); }
+  else if (!craftOpen && !tradeOpen) canvas.requestPointerLock();
+  invModal.style.display = bagOpen ? 'block' : 'none';
+};
+const toggleCraft = s => {
+  craftOpen = s !== undefined ? s : !craftOpen;
+  if (craftOpen) { toggleBag(false); toggleTrade(false); rebuildCraft(); document.exitPointerLock(); }
+  else if (!bagOpen && !tradeOpen) canvas.requestPointerLock();
+  craftModal.style.display = craftOpen ? 'block' : 'none';
+};
+  const tradeModal = document.getElementById('tradeModal'), tradeList = document.getElementById('tradeList');
+let tradeOpen = false;
+const TRADES = [
+  { give: 48, giveCnt: 4, get: 35, getCnt: 1 }, // 4个新鲜甜果 -> 1个绿宝石
+  { give: 35, giveCnt: 1, get: 32, getCnt: 3 }, // 1个绿宝石 -> 3个面包
+  { give: 35, giveCnt: 2, get: 34, getCnt: 2 }, // 2个绿宝石 -> 2个烤鸡腿
+  { give: 35, giveCnt: 3, get: 10, getCnt: 1 }, // 3个绿宝石 -> 1颗钻石矿
+  { give: 35, giveCnt: 5, get: 39, getCnt: 1 }  // 5个绿宝石 -> 1个金苹果
+];
+function rebuildTrade() {
+  tradeList.innerHTML = '';
+  TRADES.forEach(tr => {
+    const giveB = BLOCKS.at(tr.give), getB = BLOCKS.at(tr.get);
+    const ok = !isSurvival || getCount(tr.give) >= tr.giveCnt;
+    const row = document.createElement('div');
+    row.className = 'recipeRow' + (ok ? '' : ' recipeDisabled');
+    row.innerHTML = '<span>给: <b>' + giveB.name + ' x' + tr.giveCnt + '</b></span><span style="color:#69f0ae;">换: <b>' + getB.name + ' x' + tr.getCnt + '</b></span>';
+    row.onclick = () => {
+      if (isSurvival && getCount(tr.give) < tr.giveCnt) { notify(giveB.name + ' 不足 ' + tr.giveCnt + ' 个！', 1400); return; }
+      if (isSurvival) { addCount(tr.give, -tr.giveCnt); addCount(tr.get, tr.getCnt); }
+      const hb = curHotbar();
+      if (!hb.includes(tr.get)) { const emp = hb.indexOf(-1); hb.splice(emp !== -1 ? emp : activeSlot, 1, tr.get); }
+      renderHUD(); rebuildTrade();
+      notify('交易成功！获得 ' + getB.name + ' x' + tr.getCnt, 1500);
+    };
+    tradeList.appendChild(row);
+  });
+}
+const toggleTrade = s => {
+  tradeOpen = s !== undefined ? s : !tradeOpen;
+  if (tradeOpen) { toggleBag(false); toggleCraft(false); document.exitPointerLock(); rebuildTrade(); }
+  else if (!bagOpen && !craftOpen) canvas.requestPointerLock();
+  tradeModal.style.display = tradeOpen ? 'block' : 'none';
+  tradeOpen = s !== undefined ? s : !tradeOpen;
+  if (tradeOpen) { toggleBag(false); toggleCraft(false); document.exitPointerLock(); rebuildTrade(); }
+  tradeModal.style.display = tradeOpen ? 'block' : 'none';
+};
+  const chestModal = document.getElementById('chestModal'), chestGrid = document.getElementById('chestGrid'), chestBagGrid = document.getElementById('chestBagGrid');
+const furnaceModal = document.getElementById('furnaceModal'), furnaceList = document.getElementById('furnaceList');
+let chestOpen = false, furnaceOpen = false, curChestBlock = null;
+
+function rebuildChest() {
+  if (!curChestBlock) return;
+  if (!curChestBlock.extra) curChestBlock.extra = {};
+  if (!curChestBlock.extra.items) curChestBlock.extra.items = [];
+  const items = curChestBlock.extra.items;
+  chestGrid.innerHTML = '';
+  if (items.length === 0) chestGrid.innerHTML = '<div style="grid-column:span 5;color:#777;font-size:11px;padding:8px;">箱子是空的</div>';
+  items.forEach(([idx, cnt], i) => {
+    const b = BLOCKS.at(idx), d = document.createElement('div');
+    d.className = 'invItem'; d.style.background = b.bg;
+    d.innerHTML = b.name + ' (' + cnt + ')';
+    d.onclick = () => {
+      if (isSurvival) addCount(idx, 1);
+      const hb = curHotbar();
+      if (!hb.includes(idx)) { const emp = hb.indexOf(-1); if (emp !== -1) hb.splice(emp, 1, idx); }
+      if (cnt <= 1) items.splice(i, 1); else items[i][1]--;
+      renderHUD(); rebuildChest();
+    };
+    chestGrid.appendChild(d);
+  });
+
+  chestBagGrid.innerHTML = '';
+  BLOCKS.forEach((b, idx) => {
+    if (b.hideInv) return;
+    if (isSurvival && getCount(idx) <= 0) return;
+    const d = document.createElement('div');
+    d.className = 'invItem'; d.style.background = b.bg;
+    d.innerHTML = b.name + (isSurvival ? ' (' + getCount(idx) + ')' : '');
+    d.onclick = () => {
+      if (isSurvival) addCount(idx, -1);
+      const existing = items.find(it => it[0] === idx);
+      if (existing) existing[1]++; else items.push([idx, 1]);
+      if (isSurvival && getCount(idx) === 0) {
+        const hb = curHotbar(), slot = hb.indexOf(idx);
+        if (slot !== -1) hb.splice(slot, 1, -1);
+      }
+      renderHUD(); rebuildChest();
+    };
+    chestBagGrid.appendChild(d);
+  });
+}
+
+const toggleChest = (s, blk = null) => {
+  chestOpen = s !== undefined ? s : !chestOpen;
+  if (blk) curChestBlock = blk;
+  if (chestOpen) {
+    toggleBag(false); toggleCraft(false); toggleTrade(false); toggleFurnace(false);
+    document.exitPointerLock(); rebuildChest();
+  } else if (!bagOpen && !craftOpen && !tradeOpen && !furnaceOpen) {
+    canvas.requestPointerLock();
+  }
+  chestModal.style.display = chestOpen ? 'block' : 'none';
+};
+
+const SMELT_RECIPES = [
+  { in: 33, inCnt: 1, fuel: 13, fuelCnt: 1, out: 34, outCnt: 1 }, // 生猪排 + 煤矿 -> 烤鸡腿
+  { in: 16, inCnt: 1, fuel: 13, fuelCnt: 1, out: 7,  outCnt: 1 }, // 沙子 + 煤矿 -> 玻璃
+  { in: 12, inCnt: 1, fuel: 13, fuelCnt: 1, out: 35, outCnt: 1 }, // 铁矿石 + 煤矿 -> 绿宝石
+  { in: 11, inCnt: 1, fuel: 13, fuelCnt: 1, out: 39, outCnt: 1 }  // 金矿石 + 煤矿 -> 金苹果
+];
+
+function rebuildFurnace() {
+  furnaceList.innerHTML = '';
+  SMELT_RECIPES.forEach(r => {
+    const inB = BLOCKS.at(r.in), fB = BLOCKS.at(r.fuel), outB = BLOCKS.at(r.out);
+    const ok = !isSurvival || (getCount(r.in) >= r.inCnt && getCount(r.fuel) >= r.fuelCnt);
+    const row = document.createElement('div');
+    row.className = 'recipeRow' + (ok ? '' : ' recipeDisabled');
+    row.innerHTML = '<span>' + inB.name + 'x' + r.inCnt + ' + ' + fB.name + 'x' + r.fuelCnt + '</span><span style="color:#ffab40;">→ <b>' + outB.name + ' x' + r.outCnt + '</b></span>';
+    row.onclick = () => {
+      if (isSurvival && (getCount(r.in) < r.inCnt || getCount(r.fuel) < r.fuelCnt)) {
+        notify('材料或煤炭不足！', 1400); return;
+      }
+      if (isSurvival) {
+        addCount(r.in, -r.inCnt); addCount(r.fuel, -r.fuelCnt); addCount(r.out, r.outCnt);
+      }
+      const hb = curHotbar();
+      if (!hb.includes(r.out)) { const emp = hb.indexOf(-1); hb.splice(emp !== -1 ? emp : activeSlot, 1, r.out); }
+      renderHUD(); rebuildFurnace();
+      notify('烧炼完成！获得 ' + outB.name + ' x' + r.outCnt, 1500);
+    };
+    furnaceList.appendChild(row);
+  });
+}
+
+const toggleFurnace = s => {
+  furnaceOpen = s !== undefined ? s : !furnaceOpen;
+  if (furnaceOpen) {
+    toggleBag(false); toggleCraft(false); toggleTrade(false); toggleChest(false);
+    document.exitPointerLock(); rebuildFurnace();
+  } else if (!bagOpen && !craftOpen && !tradeOpen && !chestOpen) {
+    canvas.requestPointerLock();
+  }
+  furnaceModal.style.display = furnaceOpen ? 'block' : 'none';
+};
+const bagBtn = document.getElementById('bagBtn');
+const openBagHandler = e => {
+  e.preventDefault();
+  e.stopPropagation();
+  isMining = false;
+  mineProg = 0;
+  mineWrap.style.display = 'none';
+  isEating = false;
+  eatTimer = 0;
+  if (typeof clearLongPress === 'function') clearLongPress();
+  toggleBag();
+};
+bagBtn.onclick = openBagHandler;
+bagBtn.addEventListener('touchstart', openBagHandler, { passive: false });
+bagBtn.addEventListener('touchend', e => {
+  e.preventDefault();
+  e.stopPropagation();
+}, { passive: false });
+  // 手机端 & 电脑端：点击快捷栏直接切换格子
+document.querySelectorAll('.slot').forEach(el => {
+  if (el.id === 'bagBtn') return;
+  const selectSlot = e => {
+    e.preventDefault();
+    activeSlot = Number(el.dataset.slot);
+    isEating = false;
+    mineProg = 0;
+    renderHUD();
+  };
+  el.addEventListener('click', selectSlot);
+  el.addEventListener('touchstart', selectSlot, { passive: false });
+});
+let survPos = { x: 0, y: 6, z: 8, yaw: 0, pitch: -0.15 };
+function toggleMode() {
+  if (isSurvival) {
+    survPos = { x: camX, y: camY, z: camZ, yaw, pitch };
+  }
+  isSurvival = !isSurvival;
+  isMining = false; mineProg = 0; isEating = false; toggleBag(false); toggleCraft(false);
+  if (isSurvival) {
+    isFlying = false; velY = 0;
+    camX = survPos.x; camY = survPos.y; camZ = survPos.z; yaw = survPos.yaw; pitch = survPos.pitch;
+    barsEl.style.display = 'flex'; updateBars();
+  } else {
+    barsEl.style.display = 'none';
+  }
+  renderHUD();
+  notify(isSurvival ? '已切换【生存模式】（已恢复生存位置，防跑图作弊）' : '已切换【创造模式】（自由飞行探测）', 2200);
+}
+
+function getSkyState() {
+  const h = gameTime, lerp = (a, b, t) => a + (b - a) * t;
+  const lerpRGB = (c1, c2, t) => Array.of(Math.round(lerp(c1.at(0),c2.at(0),t)), Math.round(lerp(c1.at(1),c2.at(1),t)), Math.round(lerp(c1.at(2),c2.at(2),t)));
+  if (h >= 5 && h < 7) { const t = (h - 5) / 2; return { sky: lerpRGB(Array.of(18,24,48),Array.of(135,206,235),t), tint: Array.of(lerp(0.5,1,t),lerp(0.55,1,t),lerp(0.85,1,t)), amb: lerp(0.28,0.56,t), icon: '清晨' }; }
+  if (h >= 7 && h < 17) return { sky: Array.of(135,206,235), tint: Array.of(1,1,1), amb: 0.56, icon: '白天' };
+  if (h >= 17 && h < 19.5) { const t = (h - 17) / 2.5; return { sky: lerpRGB(Array.of(135,206,235),Array.of(235,120,75),t), tint: Array.of(lerp(1,1.15,t),lerp(1,0.78,t),lerp(1,0.6,t)), amb: lerp(0.56,0.42,t), icon: '黄昏' }; }
+  if (h >= 19.5 && h < 21) { const t = (h - 19.5) / 1.5; return { sky: lerpRGB(Array.of(235,120,75),Array.of(18,24,48),t), tint: Array.of(lerp(1.15,0.45,t),lerp(0.78,0.52,t),lerp(0.6,0.85,t)), amb: lerp(0.42,0.26,t), icon: '入夜' }; }
+  return { sky: Array.of(18,24,48), tint: Array.of(0.45,0.52,0.85), amb: 0.26, icon: '深夜' };
+}
+function formatClock() { const hh = Math.floor(gameTime) % 24, mm = Math.floor((gameTime - Math.floor(gameTime)) * 60); return String(hh).padStart(2,'0') + ':' + String(mm).padStart(2,'0'); }
+function notify(msg, ms = 1400) { statusEl.textContent = msg; statusLock = Date.now() + ms; }
+function updateStatus() { if (Date.now() < statusLock) return; const st = getSkyState(), modeTxt = isSurvival ? '生存模式' : '创造模式'; statusEl.textContent = modeTxt + ' | 第' + dayCount + '天 ' + formatClock() + ' ' + st.icon + ' | Y:' + Math.round(camY); }
+function trySleep() {
+  if (isSleeping) return;
+  if (gameTime >= 5.5 && gameTime < 19.0) { notify('现在是白天（19:00后才能睡觉跳过黑夜）', 2000); return; }
+  isSleeping = true; sleepOverlay.style.display = 'flex'; sleepBarFill.style.width = '0%'; let p = 0;
+  const iv = setInterval(() => {
+    p += 2.5; sleepBarFill.style.width = Math.min(100, p) + '%';
+    if (p === 50) document.getElementById('sleepIcon').textContent = '[晨]';
+    if (p >= 100) { clearInterval(iv); if (gameTime >= 19.0) dayCount++; gameTime = 6.0; isSleeping = false; sleepOverlay.style.display = 'none'; notify('早安！第 ' + dayCount + ' 天 06:00 清晨！', 2000); }
+  }, 80);
+}
+let curLights = [];
+function getTorchLight(depth, wx, wy, wz) {
+  if (depth > 16 || wx === undefined || curLights.length === 0) return 0;
+  let maxL = 0;
+  for (let i = 0; i < curLights.length; i++) {
+    const ls = curLights[i];
+    const d = Math.abs(ls.x - wx) + Math.abs(ls.y - wy) + Math.abs(ls.z - wz);
+    if (d < 6) {
+      const l = (6 - d) / 6;
+      if (l > maxL) maxL = l;
+    }
+  }
+  return maxL;
+}
+function shade(r, g, b, nx, ny, nz, depth, a, glow, wx, wy, wz) {
+  const st = getSkyState(), ang = ((gameTime - 6) / 24) * Math.PI * 2;
+  const sx = Math.cos(ang) * 0.6, sy = Math.max(0.2, Math.sin(ang) * 0.85), sz = 0.35;
+  const dot = Math.max(0, nx * sx + ny * sy + nz * sz);
+  // 头顶有实心方块且处于较低高度时（矿洞内），白天也变暗
+  let caveDark = 1.0;
+  if (wx !== undefined && wy <= -2 && !glow) {
+    for (let cy = Math.round(wy) + 1; cy <= 4; cy++) {
+      if (isSolidAt(Math.round(wx), cy, Math.round(wz))) { caveDark = 0.22; break; }
+    }
+  }
+  const rainDim = weather === 'rain' ? 0.72 : 1.0;
+  const torchL = glow ? 0 : getTorchLight(depth, wx, wy, wz);
+  const baseL = Math.min(1.15, st.amb * caveDark * rainDim + dot * 0.55 * caveDark * rainDim + torchL * 0.95);
+  const l = glow ? 1.15 : baseL, fog = Math.max(0, Math.min(0.75, (depth - 12) / 11));
+  const rr = Math.round(r * l * (glow ? 1 : (torchL > 0.2 ? 1.1 : st.tint.at(0))) * (1 - fog) + st.sky.at(0) * fog);
+  const gg = Math.round(g * l * (glow ? 1 : st.tint.at(1)) * (1 - fog) + st.sky.at(1) * fog);
+  const bb = Math.round(b * l * (glow ? 1 : (torchL > 0.2 ? 0.82 : st.tint.at(2))) * (1 - fog) + st.sky.at(2) * fog);
+  return a !== undefined ? 'rgba(' + rr + ',' + gg + ',' + bb + ',' + a + ')' : 'rgb(' + rr + ',' + gg + ',' + bb + ')';
+}
+
+const hash2 = (x, z) => { const n = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return n - Math.floor(n); };
+const hash3 = (x, y, z) => { const n = Math.sin(x * 127.1 + y * 269.5 + z * 311.7) * 43758.5453; return n - Math.floor(n); };
+const getBiome = (x, z) => {
+  const t = Math.sin(x * 0.028 + 0.5) + Math.cos(z * 0.028);
+  if (t > 0.72) return 'desert';
+  if (t < -0.78) return 'snow';
+  if (t < -0.25) return 'jungle';
+  return 'plains';
+};
+const createMob = (type, x, y, z, yv, isCreative = false) => ({
+  type, x, y, z, yaw: yv, velY: 0, aiState: 'idle', timer: 60 + Math.floor(Math.random() * 80),
+  hurt: 0, angry: false, fuse: 0, atkCd: 0, hp: type === 'pig' ? 10 : 20, maxHp: type === 'pig' ? 10 : 20, walkPhase: 0, isCreative
+});
+function placeDoubleBed(hx, hy, hz, dirX, dirZ, isCreativePlaced = false) {
+  const fx = hx + dirX, fz = hz + dirZ;
+  if (isSolidAt(fx, hy, fz)) return false;
+  setBlock(hx, hy, hz, 24, 0, false, { px: fx, pz: fz }, isCreativePlaced);
+  setBlock(fx, hy, fz, 25, 0, false, { px: hx, pz: hz }, isCreativePlaced);
+  return true;
+}
+function placeDoor(x, y, z, isCreativePlaced = false) {
+  if (isSolidAt(x, y + 1, z)) return false;
+  setBlock(x, y, z, 42, 0, false, { open: false }, isCreativePlaced);
+  setBlock(x, y + 1, z, 43, 0, false, { open: false }, isCreativePlaced);
+  return true;
+}
+function buildFarm(fx, fy, fz) {
+  for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
+    for (let cy = 1; cy <= 6; cy++) delBlock(fx + dx, fy + cy, fz + dz);
+    for (let by = 1; by <= 3; by++) if (!isSolidAt(fx + dx, fy - by, fz + dz)) setBlock(fx + dx, fy - by, fz + dz, 1);
+    if (dx === 0) { setBlock(fx + dx, fy, fz + dz, 8); continue; }
+    setBlock(fx + dx, fy, fz + dz, 44);
+    const mature = hash2(fx + dx, fz + dz) > 0.45;
+    setBlock(fx + dx, fy + 1, fz + dz, mature ? 46 : 45, 0, false, { age: mature ? 3 : 1 });
+  }
+}
+function placeDoor(x, y, z) {
+  if (isSolidAt(x, y, z) || isSolidAt(x, y + 1, z)) return false;
+  setBlock(x, y, z, 42, 0, false, { open: false });
+  setBlock(x, y + 1, z, 43, 0, false, { open: false });
+  return true;
+}
+function buildFarm(fx, fy, fz) {
+  for (let dx = -2; dx <= 2; dx++) {
+    for (let dz = -2; dz <= 2; dz++) {
+      for (let cy = 1; cy <= 6; cy++) delBlock(fx + dx, fy + cy, fz + dz);
+      for (let d = 1; d <= 3; d++) if (!isSolidAt(fx + dx, fy - d, fz + dz)) setBlock(fx + dx, fy - d, fz + dz, 1);
+      if (Math.abs(dx) === 2 || Math.abs(dz) === 2) {
+        setBlock(fx + dx, fy, fz + dz, 2);
+      } else if (dx === 0 && dz === 0) {
+        setBlock(fx + dx, fy - 1, fz + dz, 0);
+        setBlock(fx + dx, fy, fz + dz, 8, 0, false, { still: true });
+      } else {
+        setBlock(fx + dx, fy, fz + dz, 44);
+        setBlock(fx + dx, fy + 1, fz + dz, 46);
+      }
+    }
+  }
+}
+function buildSingleHouse(vx, vy, vz, biome) {
+  // 【新增】每间房子单独贴合自己脚下的真实地形高度，避免悬空或基盘过高
+  let localY = -99;
+  for (let y = 6; y >= -2; y--) {
+    const b = getBlock(vx, y, vz + 3); // 以门口正前方的地面高度为准！
+    if (b && b.t !== 2 && b.t !== 3 && b.t !== 18 && b.t !== 8 && b.t !== 9) { localY = y; break; }
+  }
+  if (localY !== -99) vy = localY;
+
+  const isDesert = biome === 'desert', isSnow = biome === 'snow';
+  const w = isDesert ? 23 : (isSnow ? 3 : 41), p = isDesert ? 23 : 1, rf = isDesert ? 23 : (isSnow ? 17 : 4);
+  for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) {
+    for (let cy = 1; cy <= 10; cy++) delBlock(vx + dx, vy + cy, vz + dz);
+    if (Math.abs(dx) <= 2 && Math.abs(dz) <= 2) {
+      setBlock(vx + dx, vy, vz + dz, p);
+      for (let fy = 1; fy <= 4; fy++) if (!isSolidAt(vx + dx, vy - fy, vz + dz)) setBlock(vx + dx, vy - fy, vz + dz, 1);
+    }
+  }
+  for (let h = 1; h <= 3; h++) for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
+    if (Math.abs(dx) !== 2 && Math.abs(dz) !== 2) continue;
+    if (dz === 2 && dx === 0 && h <= 2) continue;
+    if (Math.abs(dx) === 2 && dz === 0 && h === 2) { setBlock(vx + dx, vy + h, vz + dz, 7); continue; }
+    setBlock(vx + dx, vy + h, vz + dz, (Math.abs(dx) === 2 && Math.abs(dz) === 2) ? p : w);
+  }
+  for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) setBlock(vx + dx, vy + 4, vz + dz, rf);
+  placeDoor(vx, vy + 1, vz + 2);
+  setBlock(vx - 1, vy + 1, vz - 1, 36); setBlock(vx + 1, vy + 3, vz - 1, 19);
+  placeDoubleBed(vx + 1, vy + 1, vz - 1, 0, 1);
+
+  // 【新增】自动在门口正前方铺一条平滑的圆石台阶，就算周围低 2~3 格也能走上去！
+  for (let step = 1; step <= 4; step++) {
+    const sy = vy - step + 1;
+    const sz = vz + 2 + step;
+    if (isSolidAt(vx, sy, sz)) break;
+    setBlock(vx, sy, sz, p);
+    for (let fy = 1; fy <= 3; fy++) if (!isSolidAt(vx, sy - fy, sz)) setBlock(vx, sy - fy, sz, 1);
+    for (let cy = 1; cy <= 3; cy++) delBlock(vx, sy + cy, sz);
+  }
+
+  const vil = createMob('villager', vx, vy + 1, vz + 4, 0);
+  vil.homeX = vx; vil.homeZ = vz; // 绑定自己这间房子的中心坐标
+  mobs.push(vil);
+}
+function buildVillage(cx, cy, cz, biome) {
+  const offsets = Array.of(
+    Array.of(0, 0), Array.of(8, 1), Array.of(-8, -1),
+    Array.of(0, -9), Array.of(8, -8), Array.of(-8, 8)
+  );
+  for (let i = 0; i < offsets.length; i++) {
+    const ox = cx + offsets.at(i).at(0), oz = cz + offsets.at(i).at(1);
+    buildSingleHouse(ox, cy, oz, biome);
+  }
+  buildFarm(cx + 1, cy, cz + 8);
+  buildFarm(cx + 8, cy, cz + 8);
+}
+function generateColumn(x, z) {
+  const k = colKey(x, z); if (generatedCols.has(k)) return; generatedCols.add(k);
+  const biome = getBiome(x, z), rawH = Math.sin(x * 0.15) * Math.cos(z * 0.15) * 2.4 + Math.sin(x * 0.06 + z * 0.08) * 1.8;
+  const h = biome === 'desert' ? Math.round(rawH * 0.6) : Math.round(rawH);
+  for (let y = -10; y <= h - 1; y++) {
+if (y === -10) { setBlock(x, y, z, BLOCKS.length - 1); continue; }
+    if (Math.sin(x * 0.25 + y * 0.35) + Math.cos(z * 0.25 - y * 0.3) > 1.25 && y < h - 2 && (Math.abs(x) > 4 || Math.abs(z - 8) > 4)) {
+      if (y === -9) setBlock(x, y, z, 9);
+    else if (y >= -7 && y <= -3 && mobs.length < 18 && hash3(x, y, z) < 0.003) {
+  const rC = hash2(x + y, z - y);
+  const cType = rC < 0.25 ? 'zombie' : (rC < 0.5 ? 'skeleton' : (rC < 0.75 ? 'spider' : 'creeper'));
+  mobs.push(createMob(cType, x, y, z, hash2(x, z) * 6));
+}
+      continue;
+    }
+    const r = hash3(x, y, z); let ore = 1;
+    if (y <= -6 && r < 0.045) ore = 10; else if (y <= -4 && r < 0.09) ore = 11; else if (y <= -2 && r < 0.16) ore = 12; else if (r < 0.24) ore = 13;
+    setBlock(x, y, z, ore);
+  }
+  if (h < -1 && biome !== 'desert' && biome !== 'snow') {
+    setBlock(x, -1, z, 8);
+    setBlock(x, -2, z, hash2(x, z) < 0.15 ? 4 : 16);
+    return;
+  }
+  if (biome === 'desert') {
+    setBlock(x, h, z, 16); setBlock(x, h - 1, z, 23);
+    if (Math.abs(x) > 4 && hash2(x, z) < 0.015) for (let cy = 1; cy <= 2; cy++) setBlock(x, h + cy, z, 22);
+  } else if (biome === 'snow') {
+    setBlock(x, h, z, 17);
+    if (h >= 0 && Math.abs(x) > 3 && hash2(x, z) < 0.014) {
+      for (let ty = 1; ty <= 4; ty++) setBlock(x, h + ty, z, 3);
+      for (let lx = x - 1; lx <= x + 1; lx++) for (let lz = z - 1; lz <= z + 1; lz++) if (!getBlock(lx, h + 5, lz)) setBlock(lx, h + 5, lz, 17);
+      setBlock(x, h + 6, z, 17);
+    }
+  } else {
+    setBlock(x, h, z, 0);
+    if (h >= 0 && h <= 3 && Math.abs(x) > 3 && hash2(x, z) < (biome === 'jungle' ? 0.028 : 0.014)) {
+      const th = biome === 'jungle' ? 5 : 3; for (let ty = 1; ty <= th; ty++) setBlock(x, h + ty, z, 2);
+      for (let lx = x - 1; lx <= x + 1; lx++) for (let lz = z - 1; lz <= z + 1; lz++) if (!getBlock(lx, h + th + 1, lz)) setBlock(lx, h + th + 1, lz, 18);
+      setBlock(x, h + th + 2, z, 18);
+    }
+  }
+ const isNight = gameTime < 5.5 || gameTime >= 19.0;
+if (isNight && mobs.length < 16 && hash2(x + 99, z - 77) < 0.005) {
+  const rM = hash2(x, z), mType = rM < 0.3 ? 'zombie' : (rM < 0.6 ? 'skeleton' : (rM < 0.8 ? 'spider' : 'creeper'));
+  mobs.push(createMob(mType, x, h + 1, z, hash2(z, x) * 6));
+} else if (!isNight && mobs.length < 10 && hash2(x + 55, z - 33) < 0.0008) {
+  mobs.push(createMob('pig', x, h + 1, z, hash2(z, x) * 6));
+}
+  if (mobs.length < 14 && hash2(x + 99, z - 77) < (isNight ? 0.004 : 0.001)) {
+    mobs.push(createMob(isNight ? 'creeper' : 'pig', x, h + 1, z, hash2(z, x) * 6));
+  }
+}
+const villages = new Set();
+function ensureWorldAround(cx, cz, radius = 20) {
+  for (let x = Math.floor(cx) - radius; x <= Math.floor(cx) + radius; x++) {
+    for (let z = Math.floor(cz) - radius; z <= Math.floor(cz) + radius; z++) {
+      if (!generatedCols.has(colKey(x, z))) generateColumn(x, z);
+    }
+  }
+  const cellX = Math.floor(cx / 72), cellZ = Math.floor(cz / 72), vk = cellX + ',' + cellZ;
+  if (!villages.has(vk)) {
+    villages.add(vk);
+    const vx = (cellX === 0 && cellZ === 0) ? -14 : cellX * 72 + 20;
+    const vz = (cellX === 0 && cellZ === 0) ? -12 : cellZ * 72 + 20;
+    ensureWorldAround(vx, vz, 15);
+    for (let dx = -10; dx <= 10; dx += 5) {
+      for (let dz = -10; dz <= 10; dz += 5) {
+        const wChk = getBlock(vx + dx, -1, vz + dz);
+        if (wChk && wChk.t === 8) return;
+      }
+    }
+    let gy = -99;
+    for (let y = 5; y >= 0; y--) {
+      const b = getBlock(vx, y, vz);
+      if (b && b.t !== 2 && b.t !== 3 && b.t !== 18 && b.t !== 8 && b.t !== 9) { gy = y; break; }
+    }
+    if (gy < 0) return;
+    buildVillage(vx, gy, vz, getBiome(vx, vz));
+  }
+}
+
+let fluidTick = 0;
+function updateFluids() {
+  if (++fluidTick % 9 !== 0 || fluidQueue.length === 0) return;
+  const batch = fluidQueue.splice(0, 60), dirs = Array.of(Array.of(1,0),Array.of(-1,0),Array.of(0,1),Array.of(0,-1));
+  for (let i = 0; i < batch.length; i++) {
+    const f = batch.at(i), cur = getBlock(f.x, f.y, f.z); if (!cur || (cur.t !== 8 && cur.t !== 9) || (cur.extra && cur.extra.still)) continue;
+    const isW = cur.t === 8, maxS = isW ? 4 : 3;
+    if (cur.level > 0) { const ab = getBlock(cur.x, cur.y + 1, cur.z); let ok = (ab && ab.t === cur.t); if (!ok && !cur.falling) for (let j = 0; j < 4; j++) { const nb = getBlock(cur.x + dirs.at(j).at(0), cur.y, cur.z + dirs.at(j).at(1)); if (nb && nb.t === cur.t && nb.level < cur.level) { ok = true; break; } } if (!ok) { delBlock(cur.x, cur.y, cur.z); continue; } }
+    if (cur.y > -10) { const bl = getBlock(cur.x, cur.y - 1, cur.z); if (!bl) { setBlock(cur.x, cur.y - 1, cur.z, cur.t, 1, true); continue; } if ((isW && bl.t === 9) || (!isW && bl.t === 8)) { setBlock(cur.x, cur.y - 1, cur.z, 1); continue; } if (bl.t === cur.t) continue; }
+    if (cur.level < maxS) for (let j = 0; j < 4; j++) { const nx = cur.x + dirs.at(j).at(0), nz = cur.z + dirs.at(j).at(1), nb = getBlock(nx, cur.y, nz); if (!nb) setBlock(nx, cur.y, nz, cur.t, cur.level + 1, false); else if ((isW && nb.t === 9) || (!isW && nb.t === 8)) setBlock(nx, cur.y, nz, nb.level === 0 ? 15 : 1); }
+  }
+}
+const mobs = Array.of(createMob('pig', 3, 4, 2, 0.5));
+let camX = 0, camY = 5.0, camZ = 8, yaw = 0, pitch = -0.15, velY = 0, isFlying = false, onGround = false, lastSpace = 0;
+ensureWorldAround(camX, camZ, 20);
+for (let step = 0; step < 8; step++) { for (let cy = 0; cy <= 3; cy++) delBlock(4, 2 - step + cy, 6 - step); setBlock(4, 1 - step, 6 - step, 1); }
+for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) for (let dy = -6; dy <= -3; dy++) delBlock(4 + dx, dy, -2 + dz);
+setBlock(2, -5, -3, 10); setBlock(6, -5, -2, 11); setBlock(4, -6, -4, 19); 
+
+const primedTNTs = new Array(), particles = new Array();
+function spawnParticles(px, py, pz, col, count = 16) { for (let i = 0; i < count; i++) particles.push({ x: px, y: py, z: pz, vx: (Math.random()-0.5)*0.25, vy: Math.random()*0.22+0.05, vz: (Math.random()-0.5)*0.25, life: 22+Math.floor(Math.random()*12), color: col }); }
+function triggerTNT(bx, by, bz) { delBlock(bx, by, bz); primedTNTs.push({ x: bx, y: by, z: bz, fuse: 65, velY: 0.14 }); notify('TNT 已点燃！'); }
+function igniteAllTNT() { let c = 0; for (let x = Math.floor(camX)-14; x <= Math.floor(camX)+14; x++) for (let z = Math.floor(camZ)-14; z <= Math.floor(camZ)+14; z++) columns.get(
+colKey(x, z))?.forEach(b => { if (b.t === 20 && Math.abs(b.y - camY) < 12) { triggerTNT(b.x, b.y, b.z); c++; } }); if (!c) notify('周围没有 TNT'); }
+function explodeAt(ex, ey, ez) {
+  for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) for (let dz = -2; dz <= 2; dz++) {
+    if (dx * dx + dy * dy + dz * dz <= 6) {
+      const bx = Math.round(ex) + dx, by = Math.round(ey) + dy, bz = Math.round(ez) + dz, b = getBlock(bx, by, bz);
+      if (b && !BLOCKS.at(b.t).unbreakable && by > -10) {
+        delBlock(bx, by, bz);
+      }
+    }
+  }
+
+spawnParticles(ex, ey, ez, '#ff6600', 30);
+const dist = Math.hypot(camX - ex, camY - ey, camZ - ez);
+if (isSurvival && dist < 4.5) damagePlayer(Math.max(2, Math.round((4.5 - dist) * 4)), '被爆炸波及！');
+else notify('轰隆！');
+}
+function checkCol(px, ey, pz) { for (let bx = Math.round(px-0.38); bx <= Math.round(px+0.38); bx++) for (let by = Math.round(ey-1.57); by <= Math.round(ey+0.16); by++) for (let bz = Math.round(pz-0.38); bz <= Math.round(pz+0.38); bz++) if (isSolidAt(bx, by, bz) && px+0.38 > bx-0.5 && px-0.38 < bx+0.5 && ey+0.16 > by-0.5 && ey-1.62 < by+0.5 && pz+0.38 > bz-0.5 && pz-0.38 < bz+0.5) return true; return false; }
+function toggleFly() { if (isSurvival) { notify('生存模式无法飞行（按 L 切回创造模式）'); return; } isFlying = !isFlying; velY = 0; notify(isFlying ? '已开启飞行' : '已关闭飞行'); }
+function project(wx, wy, wz) {
+  const eyeOff = (!isFlying && onGround && (keys.get('ShiftLeft') || keys.get('ShiftRight'))) ? -0.25 : 0;
+  const dx = wx - camX, dy = wy - (camY + eyeOff), dz = wz - camZ;
+  const cy = Math.cos(yaw), sy = Math.sin(yaw), x1 = dx * cy - dz * sy, z1 = dx * sy + dz * cy;
+  const cp = Math.cos(pitch), sp = Math.sin(pitch), y2 = dy * cp + z1 * sp, z2 = -dy * sp + z1 * cp;
+  const depth = -z2;
+  if (depth <= -0.5) return null;
+  const safeD = Math.max(0.08, depth);
+  const fov = canvas.height * 0.85;
+  return { x: canvas.width / 2 + (x1 / safeD) * fov, y: canvas.height / 2 - (y2 / safeD) * fov, depth: safeD };
+}
+function raycast() { const dx = -Math.sin(yaw) * Math.cos(pitch), dy = Math.sin(pitch), dz = -Math.cos(yaw) * Math.cos(pitch); let prev = null; for (let t = 0.2; t <= 7.5; t += 0.05) { const rx = camX + dx * t, ry = camY + dy * t, rz = camZ + dz * t; for (let i = 0; i < mobs.length; i++) { const m = mobs.at(i); if (Math.abs(rx - m.x) < 0.65 && Math.abs(ry - (m.y + 0.75)) < 0.95 && Math.abs(rz - m.z) < 0.65) return { mob: m, mobIdx: i }; } const bx = Math.round(rx), by = Math.round(ry), bz = Math.round(rz), blk = getBlock(bx, by, bz); if (blk && blk.t !== 8 && blk.t !== 9) return { hit: { x: bx, y: by, z: bz }, place: prev }; prev = { x: bx, y: by, z: bz }; } return null; }
+let dragging = false, moved = false, lastX = 0, lastY = 0, eatTimer = 0, isEating = false, isMining = false, mineProg = 0, mineKey = '';
+function breakBlockNow(x, y, z) {
+  const hb = getBlock(x, y, z); if (!hb) return;
+    if (isSurvival && (BLOCKS.at(hb.t).unbreakable || y <= -10)) return;
+  const heldIdx = curHotbar().at(activeSlot), held = heldIdx >= 0 ? BLOCKS.at(heldIdx) : {};
+  spawnParticles(x, y, z, BLOCKS.at(hb.t).bg || '#888', held.isPickaxe ? 16 : 8);
+const isCreativeBlock = Boolean(hb.extra && hb.extra.creative);
+if (isSurvival && isCreativeBlock) {
+  notify('防作弊：创造模式放置的方块无掉落物！', 1400);
+} else {
+  if (hb.t === 44) spawnDrop(x, y, z, 45);
+  else if (hb.t !== 43) spawnDrop(x, y, z, hb.t === 25 ? 24 : hb.t);
+}
+  delBlock(x, y, z); addExhaustion(1.5);
+  if (isSurvival && held.isPickaxe) useToolDurability(heldIdx);
+}
+// 点击游戏画面时锁定鼠标
+canvas.addEventListener('click', () => {
+  if (!bagOpen && !craftOpen && !isSleeping && !isDead && document.pointerLockElement !== canvas) {
+    canvas.requestPointerLock();
+  }
+});
+
+// 鼠标晃动直接转视角（无需按住）
+window.addEventListener('mousemove', e => {
+  if (document.pointerLockElement === canvas && !bagOpen && !craftOpen && !isSleeping && !isDead) {
+    yaw -= e.movementX * 0.0025;
+    pitch = Math.max(-1.45, Math.min(1.45, pitch - e.movementY * 0.0025));
+  }
+});
+
+window.addEventListener('mousedown', e => {
+  if (bagOpen || craftOpen || isSleeping || isDead) return;
+  e.preventDefault();
+  if (document.pointerLockElement !== canvas) return;
+  const heldIdx = curHotbar().at(activeSlot);
+  if (e.button === 0) {
+    if (!isSurvival) doAction('break');
+    else {
+      const res = raycast();
+      if (res && res.mob) doAction('break');
+      else { isMining = true; mineProg = 0; mineKey = ''; }
+    }
+  }
+  if (e.button === 2) {
+    if (heldIdx >= 0 && BLOCKS.at(heldIdx).food && !BLOCKS.at(heldIdx).isCrop) {
+      isEating = true; eatTimer = 0;
+    } else doAction('place');
+  }
+}, { passive: false });
+
+window.addEventListener('mouseup', e => {
+  isEating = false; eatTimer = 0; isMining = false; mineProg = 0; mineWrap.style.display = 'none';
+});
+window.addEventListener('contextmenu', e => e.preventDefault());
+
+function doAction(mode) {
+  const hb = curHotbar(), heldIdx = hb.at(activeSlot), held = heldIdx >= 0 ? BLOCKS.at(heldIdx) : {}, res = raycast();
+  if (held.isArmor && mode === 'place') {
+    equippedArmor = held.def;
+    updateBars();
+    notify('已穿戴 ' + held.name + '（护甲: ' + equippedArmor + '）', 1500);
+    return;
+  }
+  if (held.isBow && mode === 'place') {
+    const dx = -Math.sin(yaw) * Math.cos(pitch), dy = Math.sin(pitch), dz = -Math.cos(yaw) * Math.cos(pitch);
+    arrows.push({ x: camX, y: camY - 0.1, z: camZ, vx: dx * 0.55, vy: dy * 0.55 + 0.05, vz: dz * 0.55, life: 90 });
+    notify('嗖！射出一箭', 600);
+    return;
+  }
+  if (!res) return;
+  if (res.mob && mode === 'break') {
+    res.mob.hp -= held.dmg || 4; res.mob.hurt = 14; res.mob.velY = 0.16; res.mob.angry = true;
+    res.mob.x -= Math.sin(yaw) * 0.6; res.mob.z -= Math.cos(yaw) * 0.6; addExhaustion(2);
+    if (res.mob.hp <= 0) {
+      spawnParticles(res.mob.x, res.mob.y + 0.6, res.mob.z, '#ffffff', 22);
+      if (isSurvival && res.mob.isCreative) {
+  notify('防作弊：创造模式生成的生物无掉落物！', 1400);
+} else {
+  if (res.mob.type === 'pig') spawnDrop(res.mob.x, res.mob.y + 0.5, res.mob.z, 33);
+  else if (res.mob.type === 'creeper') spawnDrop(res.mob.x, res.mob.y + 0.5, res.mob.z, 20);
+  else spawnDrop(res.mob.x, res.mob.y + 0.5, res.mob.z, 35);
+}
+      mobs.splice(res.mobIdx, 1); notify('击败生物并爆出掉落物！');
+    } else notify('命中！生物被激怒，血量：' + res.mob.hp + '/' + res.mob.maxHp);
+    return;
+  }
+  if (res.mob && res.mob.type === 'villager' && mode === 'place') { toggleTrade(true); return; }
+  if (!res.hit) return; const hitB = getBlock(res.hit.x, res.hit.y, res.hit.z);
+  if ((hitB.t === 42 || hitB.t === 43) && mode === 'place') {
+    const baseY = hitB.t === 43 ? res.hit.y - 1 : res.hit.y;
+    const b1 = getBlock(res.hit.x, baseY, res.hit.z), b2 = getBlock(res.hit.x, baseY + 1, res.hit.z);
+    const st = !(b1 && b1.extra && b1.extra.open);
+    if (b1) b1.extra = { open: st }; if (b2) b2.extra = { open: st };
+    notify(st ? '木门已打开' : '木门已关闭', 1000); return;
+  }
+  if (hitB.t === 36 && mode === 'place') { toggleCraft(true); return; }
+  if (hitB.t === 49 && mode === 'place') { toggleChest(true, hitB); return; }
+if (hitB.t === 50 && mode === 'place') { toggleFurnace(true); return; }
+  if (hitB.t === 51 && held.isCompass && mode === 'place') {
+  homeLodestone = { x: res.hit.x, y: res.hit.y, z: res.hit.z };
+  compassHud.style.display = 'block';
+  notify('指南针已绑定磁石！现在它会一直指向回家的路', 1800);
+  return;
+}
+  if ((hitB.t === 24 || hitB.t === 25) && mode === 'place') { trySleep(); return; }
+  if (hitB.t === 20 && (heldIdx === 21 || mode === 'place')) { triggerTNT(res.hit.x, res.hit.y, res.hit.z); return; }
+  if (mode === 'break') breakBlockNow(res.hit.x, res.hit.y, res.hit.z);
+  else if (mode === 'place' && res.place && heldIdx >= 0) {
+    if (held.isCrop) {
+      if (hitB.t === 46 && !getBlock(res.hit.x, res.hit.y + 1, res.hit.z)) {
+        setBlock(res.hit.x, res.hit.y + 1, res.hit.z, 44);
+        if (isSurvival) { addCount(heldIdx, -1); if (getCount(heldIdx) === 0) hb.splice(activeSlot, 1, -1); renderHUD(); }
+        notify('已种下果蔬作物！', 1100);
+      } else notify('请对着【耕地】右键播种！', 1200);
+      return;
+    }
+if (held.isEgg) { if (isSurvival) { notify('生存模式无法刷怪'); return; } mobs.push(createMob(held.isEgg, res.place.x, res.place.y, res.place.z, yaw, !isSurvival)); return; }
+    if (held.isTool || held.isSword || held.isPickaxe || held.isItem || held.food|| held.isBow || held.isArmor) return;
+    if (isSurvival && getCount(heldIdx) <= 0) { notify('方块数量不足，去挖掘采集吧！'); return; }
+    if (heldIdx === 24) {
+      const dx = Math.abs(Math.sin(yaw)) > Math.abs(Math.cos(yaw)) ? -Math.sign(Math.sin(yaw)) : 0, dz = dx === 0 ? -Math.sign(Math.cos(yaw)) : 0;
+      if (!placeDoubleBed(res.place.x, res.place.y, res.place.z, dx, dz, !isSurvival)) { notify('空间不足放两格床'); return; }
+      if (isSurvival) { addCount(heldIdx, -1); if (getCount(heldIdx) === 0) hb.splice(activeSlot, 1, -1); renderHUD(); }
+      return;
+    }
+    if (heldIdx === 42) {
+if (!placeDoor(res.place.x, res.place.y, res.place.z, !isSurvival)) { notify('上方空间不足放门'); return; }
+      if (isSurvival) { addCount(heldIdx, -1); if (getCount(heldIdx) === 0) hb.splice(activeSlot, 1, -1); renderHUD(); }
+      return;
+    }
+setBlock(res.place.x, res.place.y, res.place.z, heldIdx, 0, false, null, !isSurvival);wakeNeighbors(res.place.x, res.place.y, res.place.z);
+    if (heldIdx !== 8 && heldIdx !== 9 && checkCol(camX, camY, camZ)) { delBlock(res.place.x, res.place.y, res.place.z); return; }
+    if (isSurvival) { addCount(heldIdx, -1); if (getCount(heldIdx) === 0) hb.splice(activeSlot, 1, -1); renderHUD(); }
+  }
+}
+const keys = new Map();
+document.addEventListener('keydown', e => {
+  if (isSleeping || isDead) return;
+  if (bagOpen || craftOpen) document.exitPointerLock();
+  if (e.code === 'Escape') { toggleBag(false); toggleCraft(false); toggleTrade(false); toggleChest(false); toggleFurnace(false); return; }
+  if (e.code === 'KeyB' && !keys.get('KeyB')) { toggleBag(); keys.set('KeyB', true); return; }
+  if (bagOpen || craftOpen) return;
+  if (e.code === 'KeyQ' && !keys.get('KeyQ')) { dropHeldItem(); keys.set('KeyQ', true); return; }
+  if (e.code === 'Space' && !keys.get('Space')) { if (Date.now() - lastSpace < 280) toggleFly(); lastSpace = Date.now(); }
+  if (e.code === 'KeyV' && !keys.get('KeyV')) toggleFly();
+  if (e.code === 'KeyG' && !keys.get('KeyG')) igniteAllTNT();
+  if (e.code === 'KeyL' && !keys.get('KeyL')) toggleMode();
+  if (e.code === 'KeyK' && !keys.get('KeyK')) { saveGame(); keys.set('KeyK', true); return; }
+if (e.code === 'KeyP' && !keys.get('KeyP')) { loadGame(); keys.set('KeyP', true); return; }
+  keys.set(e.code, true);
+  if (Array.of('Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9').includes(e.code)) {
+    activeSlot = Number(e.code.replace('Digit','')) - 1; isEating = false; mineProg = 0; renderHUD();
+  }
+  if (e.code === 'KeyF') {
+    const heldIdx = curHotbar().at(activeSlot);
+    if (heldIdx >= 0 && BLOCKS.at(heldIdx).food && !BLOCKS.at(heldIdx).isCrop) isEating = true; else doAction('place');
+  }
+});
+document.addEventListener('keyup', e => { keys.set(e.code, false); if (e.code === 'KeyF') { isEating = false; eatTimer = 0; } });
+
+const FACES = Array.of(
+  { d: Array.of(0,1,0), s: 'top', p: Array.of(Array.of(-.5,.5,-.5), Array.of(.5,.5,-.5), Array.of(.5,.5,.5), Array.of(-.5,.5,.5)) },
+  { d: Array.of(0,-1,0), s: 'bottom', p: Array.of(Array.of(-.5,-.5,.5), Array.of(.5,-.5,.5), Array.of(.5,-.5,-.5), Array.of(-.5,-.5,-.5)) },
+  { d: Array.of(0,0,1), s: 'side', p: Array.of(Array.of(-.5,-.5,.5), Array.of(-.5,.5,.5), Array.of(.5,.5,.5), Array.of(.5,-.5,.5)) },
+  { d: Array.of(0,0,-1), s: 'side', p: Array.of(Array.of(.5,-.5,-.5), Array.of(.5,.5,-.5), Array.of(-.5,.5,-.5), Array.of(-.5,-.5,-.5)) },
+  { d: Array.of(1,0,0), s: 'side', p: Array.of(Array.of(.5,-.5,.5), Array.of(.5,.5,.5), Array.of(.5,.5,-.5), Array.of(.5,-.5,-.5)) },
+  { d: Array.of(-1,0,0), s: 'side', p: Array.of(Array.of(-.5,-.5,-.5), Array.of(-.5,.5,-.5), Array.of(-.5,.5,.5), Array.of(-.5,-.5,.5)) }
+);
+const bilerp = (p0, p1, p2, p3, u, v) => ({
+  x: p0.x + (p1.x - p0.x) * u + ((p3.x + (p2.x - p3.x) * u) - (p0.x + (p1.x - p0.x) * u)) * v,
+  y: p0.y + (p1.y - p0.y) * u + ((p3.y + (p2.y - p3.y) * u) - (p0.y + (p1.y - p0.y) * u)) * v
+});
+function drawTexture(q, nowSec) {
+  const pal = BLOCKS.at(q.t), p0 = q.proj.at(0), p1 = q.proj.at(1), p2 = q.proj.at(2), p3 = q.proj.at(3), tex = pal.tex;
+  if (tex === 'farm' && q.s === 'top') {
+    ctx.strokeStyle = '#2e1a0e'; ctx.lineWidth = 1.5;
+    for (let k = 0.25; k <= 0.75; k += 0.25) { const a = bilerp(p0,p1,p2,p3,0.1,k), b = bilerp(p0,p1,p2,p3,0.9,k); ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke(); }
+    return;
+  }
+  if (tex === 'chest') {
+    const a = bilerp(p0,p1,p2,p3,0.08,0.08), b = bilerp(p0,p1,p2,p3,0.92,0.08), c = bilerp(p0,p1,p2,p3,0.92,0.92), d = bilerp(p0,p1,p2,p3,0.08,0.92);
+    ctx.strokeStyle = '#3e2723'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.lineTo(c.x,c.y); ctx.lineTo(d.x,d.y); ctx.closePath(); ctx.stroke();
+    if (q.s === 'side') {
+      // 箱子中间横缝
+      const l1 = bilerp(p1,p2,p3,p0,0.05,0.42), l2 = bilerp(p1,p2,p3,p0,0.95,0.42);
+      ctx.beginPath(); ctx.moveTo(l1.x,l1.y); ctx.lineTo(l2.x,l2.y); ctx.stroke();
+      // 银白色金属锁扣
+      const k1 = bilerp(p1,p2,p3,p0,0.42,0.32), k2 = bilerp(p1,p2,p3,p0,0.58,0.55);
+      ctx.fillStyle = '#e0e0e0'; ctx.fillRect(Math.min(k1.x,k2.x), Math.min(k1.y,k2.y), Math.abs(k2.x-k1.x)+3, Math.abs(k2.y-k1.y)+3);
+    }
+    return;
+  }
+  if (tex === 'furnace') {
+    if (q.s === 'top') {
+      const a = bilerp(p0,p1,p2,p3,0.2,0.2), b = bilerp(p0,p1,p2,p3,0.8,0.2), c = bilerp(p0,p1,p2,p3,0.8,0.8), d = bilerp(p0,p1,p2,p3,0.2,0.8);
+      ctx.fillStyle = '#333'; ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.lineTo(c.x,c.y); ctx.lineTo(d.x,d.y); ctx.closePath(); ctx.fill();
+    } else if (q.s === 'side') {
+      // 黑色炉口
+      const f1 = bilerp(p1,p2,p3,p0,0.22,0.22), f2 = bilerp(p1,p2,p3,p0,0.78,0.22), f3 = bilerp(p1,p2,p3,p0,0.78,0.88), f4 = bilerp(p1,p2,p3,p0,0.22,0.88);
+      ctx.fillStyle = '#1f1f1f'; ctx.beginPath(); ctx.moveTo(f1.x,f1.y); ctx.lineTo(f2.x,f2.y); ctx.lineTo(f3.x,f3.y); ctx.lineTo(f4.x,f4.y); ctx.closePath(); ctx.fill();
+      // 炉内微弱火光
+      const g1 = bilerp(p1,p2,p3,p0,0.34,0.58), g2 = bilerp(p1,p2,p3,p0,0.66,0.82);
+      ctx.fillStyle = '#ff6d00'; ctx.fillRect(Math.min(g1.x,g2.x), Math.min(g1.y,g2.y), Math.abs(g2.x-g1.x)+2, Math.abs(g2.y-g1.y)+2);
+    }
+    return;
+  }
+  if (tex === 'craft') { const a = bilerp(p0,p1,p2,p3,0.15,0.15), b = bilerp(p0,p1,p2,p3,0.85,0.15), c = bilerp(p0,p1,p2,p3,0.85,0.85), d = bilerp(p0,p1,p2,p3,0.15,0.85); ctx.strokeStyle = '#3e2723'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.lineTo(c.x,c.y); ctx.lineTo(d.x,d.y); ctx.closePath(); ctx.stroke(); return; }
+  if (tex === 'bedHead' && q.s === 'top') { const a=bilerp(p0,p1,p2,p3,0.1,0.1),b=bilerp(p0,p1,p2,p3,0.9,0.1),c=bilerp(p0,p1,p2,p3,0.9,0.65),d=bilerp(p0,p1,p2,p3,0.1,0.65); ctx.fillStyle=shade(245,245,245,0,1,0,q.depth); ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.lineTo(c.x,c.y); ctx.lineTo(d.x,d.y); ctx.closePath(); ctx.fill(); return; }
+  if (tex === 'bedFoot' && q.s === 'top') { const a=bilerp(p0,p1,p2,p3,0,0.7),b=bilerp(p0,p1,p2,p3,1,0.7),c=bilerp(p0,p1,p2,p3,1,1),d=bilerp(p0,p1,p2,p3,0,1); ctx.fillStyle=shade(235,235,235,0,1,0,q.depth); ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.lineTo(c.x,c.y); ctx.lineTo(d.x,d.y); ctx.closePath(); ctx.fill(); return; }
+  if (tex === 'lava') { const w=Math.sin(nowSec*1.5+q.bx+q.bz)*0.08; ctx.strokeStyle='#ffcc00'; ctx.lineWidth=2; const l1=bilerp(p1,p2,p3,p0,0.1,0.5+w),l2=bilerp(p1,p2,p3,p0,0.5,0.35-w),l3=bilerp(p1,p2,p3,p0,0.9,0.6+w); ctx.beginPath(); ctx.moveTo(l1.x,l1.y); ctx.lineTo(l2.x,l2.y); ctx.lineTo(l3.x,l3.y); ctx.stroke(); return; }
+  if (tex === 'grass' && q.s === 'side') { const a=bilerp(p1,p2,p3,p0,0,0),b=bilerp(p1,p2,p3,p0,1,0),c=bilerp(p1,p2,p3,p0,1,0.25),d=bilerp(p1,p2,p3,p0,0,0.25); ctx.fillStyle=shade(93,168,50,q.d.at(0),q.d.at(1),q.d.at(2),q.depth); ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.lineTo(c.x,c.y); ctx.lineTo(d.x,d.y); ctx.closePath(); ctx.fill(); return; }
+  if (tex === 'tnt' && q.s === 'side') { const a=bilerp(p1,p2,p3,p0,0,0.34),b=bilerp(p1,p2,p3,p0,1,0.34),c=bilerp(p1,p2,p3,p0,1,0.66),d=bilerp(p1,p2,p3,p0,0,0.66); ctx.fillStyle=shade(245,245,245,q.d.at(0),q.d.at(1),q.d.at(2),q.depth); ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.lineTo(c.x,c.y); ctx.lineTo(d.x,d.y); ctx.closePath(); ctx.fill(); return; }
+  if (q.depth > 11) return;
+  if (tex === 'ore') { ctx.fillStyle = pal.spot; const sp = Array.of(Array.of(0.25,0.3),Array.of(0.65,0.25),Array.of(0.45,0.65),Array.of(0.75,0.72)); for (let i = 0; i < 4; i++) { const uv=sp.at(i), a=bilerp(p1,p2,p3,p0,uv.at(0),uv.at(1)), b=bilerp(p1,p2,p3,p0,uv.at(0)+0.14,uv.at(1)+0.14); ctx.fillRect(Math.min(a.x,b.x),Math.min(a.y,b.y),Math.abs(b.x-a.x)+2,Math.abs(b.y-a.y)+2); } return; }
+  ctx.fillStyle = 'rgba(0,0,0,0.12)'; const dt = Array.of(Array.of(0.15,0.2),Array.of(0.55,0.18),Array.of(0.32,0.52),Array.of(0.75,0.48),Array.of(0.22,0.78),Array.of(0.68,0.82)); for (let i = 0; i < 6; i++) { const pt=bilerp(p1,p2,p3,p0,dt.at(i).at(0),dt.at(i).at(1)); ctx.fillRect(pt.x,pt.y,3,3); }
+}
+function pushRotBox(quads, ox, oy, oz, mYaw, lx, ly, lz, sx, sy, sz, rgb) {
+  const cy = Math.cos(mYaw), syR = Math.sin(mYaw), rot = (x, y, z) => ({ x: ox + (x * cy + z * syR), y: oy + y, z: oz + (-x * syR + z * cy) });
+  for (let i = 0; i < 6; i++) {
+    const f = FACES.at(i), fnx = f.d.at(0)*cy + f.d.at(2)*syR, fny = f.d.at(1), fnz = -f.d.at(0)*syR + f.d.at(2)*cy, fc = rot(lx + f.d.at(0)*sx*0.5, ly + f.d.at(1)*sy*0.5, lz + f.d.at(2)*sz*0.5);
+    if ((camX-fc.x)*fnx + (camY-fc.y)*fny + (camZ-fc.z)*fnz <= 0) continue;
+    const proj = new Array(); let sd = 0, ok = true;
+    for (let j = 0; j < 4; j++) { const p = f.p.at(j), wp = rot(lx+p.at(0)*sx, ly+p.at(1)*sy, lz+p.at(2)*sz), pt = project(wp.x,wp.y,wp.z); if (!pt) { ok=false; break; } proj.push(pt); sd += pt.depth; }
+    if (ok) quads.push({ proj, depth: sd/4, isMob: true, col: shade(rgb.at(0),rgb.at(1),rgb.at(2),fnx,fny,fnz,sd/4) });
+  }
+}
+
+let lastGenX = 0, lastGenZ = 0, playerO2 = 10, o2Tick = 0;
+function loop() {
+  requestAnimationFrame(loop); const nowSec = Date.now() * 0.004;
+  if (isDead) return;
+  if (!isSleeping) { gameTime += 0.00055; if (gameTime >= 24) { gameTime -= 24; dayCount++; } updateStatus(); }
+  if (Math.hypot(camX - lastGenX, camZ - lastGenZ) > 3) { ensureWorldAround(camX, camZ, 20); lastGenX = camX; lastGenZ = camZ; }
+  updateFluids();
+  // 天气切换与雨雪粒子
+if (--weatherTimer <= 0) { weather = weather === 'clear' ? 'rain' : 'clear'; weatherTimer = 1800 + Math.floor(Math.random() * 1800); notify(weather === 'rain' ? '开始下雨/下雪了！' : '天气放晴了！', 1800); }
+const curBiome = getBiome(camX, camZ);
+const isDesert = curBiome === 'desert';
+const isSnowBiome = curBiome === 'snow';
+// 雪地 100% 下雪；沙漠 100% 不下雨；其他群系根据 weather 随机下雨
+const shouldPrecipitate = isSnowBiome || (!isDesert && weather === 'rain');
+
+if (shouldPrecipitate) {
+  for (let i = 0; i < 20; i++) {
+    const px = camX + (Math.random() - 0.5) * 34;
+    const pz = camZ + (Math.random() - 0.5) * 34;
+    const py = camY + 8 + Math.random() * 4;
+    // 防穿墙：如果该位置上方（直到高空）有实心方块（屋顶或山体），就不生成雨雪
+    let blocked = false;
+    for (let cy = Math.round(camY) + 1; cy <= 24; cy++) {
+      if (isSolidAt(Math.round(px), cy, Math.round(pz))) { blocked = true; break; }
+    }
+    if (blocked) continue;
+    particles.push({
+      x: px, y: py, z: pz,
+      vx: 0,
+      vy: isSnowBiome ? -0.1 : -0.42,
+      vz: 0,
+      life: 45,
+      color: isSnowBiome ? '#ffffff' : '#64b5f6'
+    });
+  }
+}
+// 指南针实时指向磁石
+if (homeLodestone && curHotbar().at(activeSlot) === 53) {
+  const dx = homeLodestone.x - camX, dz = homeLodestone.z - camZ, dist = Math.round(Math.hypot(dx, dz));
+  const ang = Math.atan2(-dx, -dz) - yaw;
+  const rel = Math.sin(ang);
+  const dirTxt = Math.cos(ang) > 0.5 ? '↑正前方' : (Math.cos(ang) < -0.5 ? '↓身后' : (rel > 0 ? '←左侧' : '→右侧'));
+  compassHud.style.display = 'block';
+  compassHud.textContent = '指南针 ' + dirTxt + ' (' + dist + '格)';
+} else if (homeLodestone) {
+  compassHud.style.display = 'none';
+}
+// 箭矢飞行与命中检测
+for (let i = arrows.length - 1; i >= 0; i--) {
+  const ar = arrows.at(i); ar.x += ar.vx; ar.y += ar.vy; ar.z += ar.vz; ar.vy -= 0.015; ar.life--;
+  let hit = isSolidAt(Math.round(ar.x), Math.round(ar.y), Math.round(ar.z));
+  for (let j = mobs.length - 1; j >= 0; j--) {
+    const m = mobs.at(j);
+    if (Math.hypot(ar.x - m.x, ar.z - m.z) < 0.7 && Math.abs(ar.y - (m.y + 0.7)) < 0.9) {
+      m.hp -= 7; m.hurt = 14; m.angry = true; hit = true;
+      if (m.hp <= 0) { spawnParticles(m.x, m.y + 0.6, m.z, '#fff', 16); mobs.splice(j, 1); notify('箭矢命中并击败生物！', 1200); }
+      break;
+    }
+  }
+  if (hit || ar.life <= 0) arrows.splice(i, 1);
+}
+  const headB = getBlock(Math.round(camX), Math.round(camY), Math.round(camZ)), footB = getBlock(Math.round(camX), Math.round(camY - 1.2), Math.round(camZ));
+  const inLiqNow = (headB && (headB.t === 8 || headB.t === 9)) ? headB.t : ((footB && (footB.t === 8 || footB.t === 9)) ? footB.t : 0);
+  const fullUnderWater = Boolean(headB && headB.t === 8 && footB && footB.t === 8);
+  if (isSurvival && !isSleeping) {
+    if (inLiqNow === 9) { if (++lavaTick % 25 === 0) { spawnParticles(camX, camY - 0.8, camZ, '#ff5500', 8); damagePlayer(4, '正在岩浆中燃烧！快游出来！'); } } else lavaTick = 0;
+    // 仙人掌扎人检测（靠近 1 格或贴上去时扣血）
+let nearCactus = false;
+for (let dx = -1; dx <= 1 && !nearCactus; dx++) {
+  for (let dz = -1; dz <= 1 && !nearCactus; dz++) {
+    if (Math.hypot(camX - (Math.round(camX) + dx), camZ - (Math.round(camZ) + dz)) <= 1.05) {
+      const bBody = getBlock(Math.round(camX) + dx, Math.round(camY - 0.8), Math.round(camZ) + dz);
+      const bFoot = getBlock(Math.round(camX) + dx, Math.round(camY - 1.5), Math.round(camZ) + dz);
+      if ((bBody && bBody.t === 22) || (bFoot && bFoot.t === 22)) nearCactus = true;
+    }
+  }
+}
+if (nearCactus) {
+  if (++cactusTick % 28 === 0) {
+    spawnParticles(camX, camY - 0.8, camZ, '#2e7d32', 5);
+    damagePlayer(1, '被仙人掌扎伤了！');
+  }
+} else cactusTick = 0;
+    if (fullUnderWater) {
+      if (++o2Tick % 45 === 0) { if (playerO2 > 0) playerO2--; else damagePlayer(2, '水下氧气耗尽，正在溺水！'); }
+      hpBarEl.textContent = '生命: ' + playerHp + '/20 | 氧气: ' + playerO2 + '/10';
+    } else {
+      if (playerO2 < 10 && ++o2Tick % 15 === 0) playerO2++;
+      hpBarEl.textContent = '生命: ' + playerHp + '/20' + (playerO2 < 10 ? (' | 氧气: ' + playerO2 + '/10') : '');
+    }
+  }
+  const target = raycast();
+if (isMining && isSurvival && !bagOpen && !craftOpen && !isSleeping) {
+    if (target && target.hit) {
+      const k = target.hit.x + ',' + target.hit.y + ',' + target.hit.z; if (k !== mineKey) { mineKey = k; mineProg = 0; }
+      const hb = getBlock(target.hit.x, target.hit.y, target.hit.z), heldIdx = curHotbar().at(activeSlot), held = heldIdx >= 0 ? BLOCKS.at(heldIdx) : {}, blkDef = BLOCKS.at(hb.t);
+      if (blkDef.unbreakable || target.hit.y <= -10) {
+        mineProg = 0; mineWrap.style.display = 'none';
+      } else {
+        const spd = held.mineSpeed || (blkDef.needPick ? 0.35 : 1.0), hard = blkDef.hard || 50;
+        mineProg += spd; mineWrap.style.display = 'block'; mineFill.style.width = Math.min(100, Math.round(mineProg * 100 / hard)) + '%';
+        if (Math.floor(mineProg) % 12 === 0) spawnParticles(target.hit.x, target.hit.y, target.hit.z, blkDef.bg || '#888', 2);
+        if (mineProg >= hard) { breakBlockNow(target.hit.x, target.hit.y, target.hit.z); mineProg = 0; mineWrap.style.display = 'none'; }
+      }
+
+    } else { mineProg = 0; mineWrap.style.display = 'none'; }
+  } else mineWrap.style.display = 'none';
+  if (isEating) {
+    const hb = curHotbar(), heldIdx = hb.at(activeSlot), held = heldIdx >= 0 ? BLOCKS.at(heldIdx) : {};
+    if (!held.food || (isSurvival && getCount(heldIdx) <= 0)) { isEating = false; eatTimer = 0; }
+    else {
+      eatTimer++; if (eatTimer % 8 === 0) spawnParticles(camX - Math.sin(yaw)*0.7, camY - 0.25, camZ - Math.cos(yaw)*0.7, held.bg, 4);
+      notify('正在进食 ' + held.name + '... ' + Math.min(100, Math.round(eatTimer * 100 / 90)) + '%', 200);
+      if (eatTimer >= 90) {
+        isEating = false; eatTimer = 0;
+        if (isSurvival) { addCount(heldIdx, -1); if (getCount(heldIdx) === 0) hb.splice(activeSlot, 1, -1); playerFood = Math.min(20, playerFood + held.food); playerHp = Math.min(20, playerHp + Math.ceil(held.food * 0.5)); updateBars(); renderHUD(); notify('吃掉 ' + held.name + '！饱食度 +' + held.food); }
+        else notify('吃掉了整份 ' + held.name + '！');
+}
+}
+}
+for (let i = drops.length - 1; i >= 0; i--) {
+const d = drops.at(i); d.phase += 0.025; d.vy -= 0.012;
+if (d.despawn > 0) { d.despawn--; if (d.despawn <= 0) { spawnParticles(d.x, d.y, d.z, '#aaaaaa', 6); drops.splice(i, 1); continue; } }
+if (d.delay > 0) d.delay--;
+if (d.vx) { if (!isSolidAt(Math.round(d.x + d.vx), Math.round(d.y), Math.round(d.z))) d.x += d.vx; d.vx *= 0.88; }
+if (d.vz) { if (!isSolidAt(Math.round(d.x), Math.round(d.y), Math.round(d.z + d.vz))) d.z += d.vz; d.vz *= 0.88; }
+if (!isSolidAt(Math.round(d.x), Math.round(d.y + d.vy - 0.25), Math.round(d.z))) d.y += d.vy; else d.vy = 0;
+if (d.delay <= 0 && Math.hypot(d.x - camX, d.z - camZ) < 1.8 && Math.abs(d.y - (camY - 0.8)) < 1.6) {
+if (isSurvival) { addCount(d.t, 1); const hb = curHotbar(); if (!hb.includes(d.t)) { const empty = hb.indexOf(-1); if (empty !== -1) hb.splice(empty, 1, d.t); } renderHUD(); }
+notify('拾取：' + BLOCKS.at(d.t).name + ' +1'); drops.splice(i, 1);
+}
+}
+for (let i = primedTNTs.length - 1; i >= 0; i--) { const t = primedTNTs.at(i); t.fuse--; t.velY -= 0.015; if (!isSolidAt(Math.round(t.x), Math.round(t.y + t.velY - 0.45), Math.round(t.z))) t.y += t.velY; else t.velY = 0; if (t.fuse <= 0) { explodeAt(t.x, t.y, t.z); primedTNTs.splice(i, 1); } }
+for (let i = particles.length - 1; i >= 0; i--) { const p = particles.at(i); p.x += p.vx; p.y += p.vy; p.z += p.vz; p.vy -= 0.018; if (--p.life <= 0 || isSolidAt(Math.round(p.x), Math.round(p.y), Math.round(p.z))) particles.splice(i, 1);}
+for (let i = mobs.length - 1; i >= 0; i--) {
+const m = mobs.at(i), dist = Math.hypot(m.x - camX, m.z - camZ); if (dist > 35) { mobs.splice(i, 1); continue; }
+if (m.hurt > 0) m.hurt--; if (m.atkCd > 0) m.atkCd--;
+  const mFootB = getBlock(Math.round(m.x), Math.round(m.y + 0.1), Math.round(m.z));
+const mBodyB = getBlock(Math.round(m.x), Math.round(m.y - 0.2), Math.round(m.z));
+if ((mFootB && mFootB.t === 9) || (mBodyB && mBodyB.t === 9)) {
+  if (m.lavaTick === undefined) m.lavaTick = 0;
+  if (++m.lavaTick % 25 === 0) {
+    m.hp -= 4;
+    m.hurt = 14;
+    spawnParticles(m.x, m.y + 0.5, m.z, '#ff5500', 8);
+    if (m.hp <= 0) {
+      spawnParticles(m.x, m.y + 0.6, m.z, '#ffffff', 16);
+      if (!m.isCreative) {
+        if (m.type === 'pig') spawnDrop(m.x, m.y + 0.5, m.z, 33);
+        else if (m.type === 'creeper') spawnDrop(m.x, m.y + 0.5, m.z, 20);
+        else spawnDrop(m.x, m.y + 0.5, m.z, 35);
+      }
+      mobs.splice(i, 1);
+      continue;
+    }
+  }
+} else {
+  m.lavaTick = 0;
+}
+const isHostile = isSurvival && m.type !== 'villager' && (m.type === 'creeper' || m.type === 'zombie' || m.type === 'skeleton' || m.type === 'spider' || m.angry);
+if (isHostile && dist < 10) {
+m.yaw = Math.atan2(-(camX - m.x), -(camZ - m.z));
+if (m.type === 'creeper' && dist < 2.5) { m.fuse++; m.walkPhase *= 0.8; if (m.fuse >= 55) { explodeAt(m.x, m.y + 0.5, m.z); mobs.splice(i, 1); continue; } }
+else {
+if (m.fuse > 0) m.fuse--;
+const spdM = m.type === 'creeper' ? 0.036 : 0.042, nx = m.x - Math.sin(m.yaw) * spdM, nz = m.z - Math.cos(m.yaw) * spdM, bx = Math.round(nx), bz = Math.round(nz), by = Math.round(m.y);
+if (!isSolidAt(bx, by, bz)) { m.x = nx; m.z = nz; m.walkPhase += 0.24; } else if (!isSolidAt(bx, by + 1, bz)) { m.x = nx; m.z = nz; m.velY = 0.16; m.walkPhase += 0.24; }
+if (m.type !== 'creeper' && dist < 1.35 && m.atkCd <= 0) { m.atkCd = 45; damagePlayer(m.type === 'pig' ? 2 : 3, m.type === 'pig' ? '愤怒的猪撞击了你！' : '村民反击了你！'); }
+}
+} else {
+if (m.fuse > 0) m.fuse--;
+if (--m.timer <= 0) { if (m.aiState === 'walk') { m.aiState = 'idle'; m.timer = 110 + Math.floor(Math.random()*120); } else { m.aiState = 'walk'; m.timer = 45 + Math.floor(Math.random()*55); m.yaw += (Math.random()-0.5)*2.5; } }
+if (m.type === 'villager' && m.homeX !== undefined) {
+  const distHome = Math.hypot(m.x - m.homeX, m.z - m.homeZ);
+  if (weather === 'rain' && distHome > 0.8) {
+    const doorX = m.homeX;
+    const doorZ = m.homeZ + 2;
+    const distToDoor = Math.hypot(m.x - doorX, m.z - (doorZ + 0.8));
+
+    // 只要靠近房子 4.2 格内，提前把门上下两格全部打开
+    if (distHome < 4.2) {
+      for (let dy = -1; dy <= 2; dy++) {
+        const yCheck = Math.round(m.y) + dy;
+        const db = getBlock(doorX, yCheck, doorZ);
+        if (db && (db.t === 42 || db.t === 43)) {
+          const baseY = db.t === 43 ? yCheck - 1 : yCheck;
+          const b1 = getBlock(doorX, baseY, doorZ);
+          const b2 = getBlock(doorX, baseY + 1, doorZ);
+          if (b1) b1.extra = Object.assign({}, b1.extra, { open: true });
+          if (b2) b2.extra = Object.assign({}, b2.extra, { open: true });
+        }
+      }
+    }
+
+    // 1. 还没到门口时，先走到门口正前方 (doorX, doorZ + 0.8)
+    if (distHome > 2.6 && distToDoor > 0.9) {
+      m.yaw = Math.atan2(-(doorX - m.x), -(doorZ + 0.8 - m.z));
+    } else {
+      // 2. 已经到门口了：直接对准屋子中心，并且直接推进一小步跨过门槛！
+      m.yaw = Math.atan2(-(m.homeX - m.x), -(m.homeZ - m.z));
+      const dx = m.homeX - m.x;
+      const dz = m.homeZ - m.z;
+      const d = Math.hypot(dx, dz) || 1;
+      m.x += (dx / d) * 0.04;
+      m.z += (dz / d) * 0.04;
+    }
+    m.aiState = 'walk';
+    m.timer = 30;
+  }
+  // 2. 晴天时：如果跑出离自己家 10 格以外，就自动掉头往村庄里走
+  else if (weather !== 'rain' && distHome > 10) {
+    m.yaw = Math.atan2(-(m.homeX - m.x), -(m.homeZ - m.z));
+    m.aiState = 'walk';
+    m.timer = 60;
+  }
+  // 3. 下雨且已经回到家里了：就乖乖待在屋里不动
+  else if (weather === 'rain' && distHome <= 0.8) {
+    m.aiState = 'idle';
+    m.timer = 40;
+  }
+}
+if (m.aiState === 'walk') { const nx = m.x - Math.sin(m.yaw)*0.024, nz = m.z - Math.cos(m.yaw)*0.024, bx = Math.round(nx), bz = Math.round(nz), by = Math.round(m.y); if (m.type === 'villager') {
+  const fx = Math.round(m.x - Math.sin(m.yaw) * 0.55);
+  const fz = Math.round(m.z - Math.cos(m.yaw) * 0.55);
+  for (const ty of [by, by + 1]) {
+    const dX = (getBlock(fx, ty, fz) && (getBlock(fx, ty, fz).t === 42 || getBlock(fx, ty, fz).t === 43)) ? fx : bx;
+    const dZ = (getBlock(fx, ty, fz) && (getBlock(fx, ty, fz).t === 42 || getBlock(fx, ty, fz).t === 43)) ? fz : bz;
+    const doorB = getBlock(dX, ty, dZ);
+    if (doorB && (doorB.t === 42 || doorB.t === 43)) {
+      const baseY = doorB.t === 43 ? ty - 1 : ty;
+      const b1 = getBlock(dX, baseY, dZ);
+      const b2 = getBlock(dX, baseY + 1, dZ);
+      if (b1) b1.extra = Object.assign({}, b1.extra, { open: true });
+      if (b2) b2.extra = Object.assign({}, b2.extra, { open: true });
+      break;
+    }
+  }
+}
+const curB = getBlock(bx, by, bz);
+const isOpenDoorForVil = m.type === 'villager' && weather === 'rain' && curB && (curB.t === 42 || curB.t === 43);
+if (!isSolidAt(bx, by, bz)) {
+  m.x = nx; m.z = nz; m.walkPhase += 0.18;
+} else if (m.type === 'villager' && weather === 'rain') {
+  const blockInFront = getBlock(bx, by, bz);
+  if (blockInFront && (blockInFront.t === 42 || blockInFront.t === 43)) {
+    // 1. 直接把门上下两格打开
+    const baseY = blockInFront.t === 43 ? by - 1 : by;
+    const b1 = getBlock(bx, baseY, bz), b2 = getBlock(bx, baseY + 1, bz);
+    if (b1) b1.extra = Object.assign({}, b1.extra, { open: true });
+    if (b2) b2.extra = Object.assign({}, b2.extra, { open: true });
+    // 2. 直接迈过门槛，不让碰撞检测再拦住
+    m.x = nx;
+    m.z = nz;
+    m.walkPhase += 0.18;
+  } else if (!isSolidAt(bx, by + 1, bz)) {
+    // 前面只是 1 格高的台阶，头顶是空的 -> 自动跳上去！
+    m.x = nx; m.z = nz; m.velY = 0.16; m.walkPhase += 0.18;
+  } else {
+    // 3. 脚在动但被门框挡住 -> 强制往屋子中心方向靠拢并跨过去
+    const dx = m.homeX - m.x;
+    const dz = m.homeZ - m.z;
+    const dist = Math.hypot(dx, dz) || 1;
+    m.x += (dx / dist) * 0.08;
+    m.z += (dz / dist) * 0.08;
+    m.walkPhase += 0.18;
+  }
+} else if (!isSolidAt(bx, by + 1, bz)) {
+  m.x = nx; m.z = nz; m.velY = 0.16; m.walkPhase += 0.18;
+} else {
+  m.aiState = 'idle'; m.timer = 60; m.yaw += Math.PI * 0.7;
+}
+} else m.walkPhase *= 0.85;
+}
+m.velY -= 0.015; m.y += m.velY; let gy = -12; for (let y = Math.floor(m.y + 0.5); y >= -10; y--) if (isSolidAt(Math.round(m.x), y, Math.round(m.z))) { gy = y + 0.5; break; } if (m.y <= gy) { m.y = gy; m.velY = 0; }
+}
+if (!bagOpen && !craftOpen && !isSleeping) {
+if (keys.get('ArrowLeft')) yaw += 0.035; if (keys.get('ArrowRight')) yaw -= 0.035;
+if (keys.get('ArrowUp')) pitch = Math.min(1.45, pitch + 0.025); if (keys.get('ArrowDown')) pitch = Math.max(-1.45, pitch - 0.025);
+const isSneaking = !isFlying && onGround && (keys.get('ShiftLeft') || keys.get('ShiftRight'));
+const isSprinting = !isFlying && !isSneaking && !inLiqNow && keys.get('KeyR') && (!isSurvival || playerFood > 6);
+const sp = isFlying ? 0.20 : (isSneaking ? 0.05 : (isSprinting ? 0.19 : (inLiqNow ? 0.08 : 0.12)));
+const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
+let dx = 0, dz = 0;
+if (keys.get('KeyW')) { dx += fx * sp; dz += fz * sp; }
+if (keys.get('KeyS')) { dx -= fx * sp; dz -= fz * sp; }
+if (keys.get('KeyA')) { dx -= rx * sp; dz -= rz * sp; }
+if (keys.get('KeyD')) { dx += rx * sp; dz += rz * sp; }
+const canStandAt = (nx, nz) => isSolidAt(Math.round(nx), Math.round(camY - 1.75), Math.round(nz));
+if (dx !== 0) {
+  if (!checkCol(camX + dx, camY, camZ) && (!isSneaking || canStandAt(camX + dx, camZ))) camX += dx;
+  else if (!isFlying && !isSneaking && (onGround || inLiqNow) && !checkCol(camX + dx, camY + 1.05, camZ)) { camX += dx; camY += 1.02; }
+}
+if (dz !== 0) {
+  if (!checkCol(camX, camY, camZ + dz) && (!isSneaking || canStandAt(camX, camZ + dz))) camZ += dz;
+  else if (!isFlying && !isSneaking && (onGround || inLiqNow) && !checkCol(camX, camY + 1.05, camZ + dz)) { camZ += dz; camY += 1.02; }
+}
+if (isSprinting && (dx !== 0 || dz !== 0) && isSurvival) addExhaustion(0.18);
+if (isFlying && !isSurvival) { if (keys.get('Space') && !checkCol(camX, camY + 0.18, camZ)) camY += 0.18; if ((keys.get('ShiftLeft') || keys.get('ShiftRight')) && !checkCol(camX, camY - 0.18, camZ)) camY -= 0.18; }
+else if (inLiqNow) { const swimV = Math.max(-0.04, velY - 0.008); velY = keys.get('Space') ? (headB && (headB.t === 8 || headB.t === 9) ? 0.13 : 0.25) : swimV; if (!checkCol(camX, camY + velY, camZ)) camY += velY; else velY = 0; onGround = false; }
+else { velY -= 0.016; if (!checkCol(camX, camY + velY, camZ)) { camY += velY; onGround = false; } else { if (velY < -0.35 && isSurvival) damagePlayer(Math.round((-velY - 0.32) * 18), '高处摔落受伤！'); if (velY < 0) onGround = true; velY = 0; } if (onGround && keys.get('Space')) { velY = 0.25; onGround = false; addExhaustion(0.8); } if (camY < -20) { camX = 0; camY = 6; camZ = 8; velY = 0; } }
+}
+const st = getSkyState();
+ctx.fillStyle = (headB && headB.t === 8) ? '#1c6ba0' : ((headB && headB.t === 9) ? '#c43b00' : 'rgb(' + st.sky.at(0) + ',' + st.sky.at(1) + ',' + st.sky.at(2) + ')');
+ctx.fillRect(0, 0, canvas.width, canvas.height);
+const quads = new Array(), renderR = 16, cx = Math.floor(camX), cz = Math.floor(camZ);
+  const lightSources = [];
+  curLights = lightSources;
+for (let x = cx - renderR; x <= cx + renderR; x++) {
+  for (let z = cz - renderR; z <= cz + renderR; z++) {
+    const col = columns.get(colKey(x, z));
+    if (!col) continue;
+    for (const b of col.values()) {
+      if (b.t === 52 || b.t === 19 || b.t === 9) lightSources.push(b);
+    }
+  }
+}
+for (let x = cx - renderR; x <= cx + renderR; x++) for (let z = cz - renderR; z <= cz + renderR; z++) {
+if ((x - camX) * (x - camX) + (z - camZ) * (z - camZ) > renderR * renderR) continue; const col = columns.get(colKey(x, z)); if (!col) continue;
+for (const b of col.values()) {
+const isF = (b.t === 8 || b.t === 9), isG = b.t === 7, isBed = (b.t === 24 || b.t === 25), isDoor = (b.t === 42 || b.t === 43), isCrop = (b.t === 44 || b.t === 45);
+const isT = target && target.hit && target.hit.x === b.x && target.hit.y === b.y && target.hit.z === b.z;
+const topY = isF ? ((b.falling ? 0.5 : 0.38 - b.level * 0.12) + Math.sin(nowSec + b.x * 0.8 + b.z * 0.8) * 0.03) : (isBed ? 0.06 : (b.t === 46 ? 0.42 : (isCrop ? 0.15 : 0.5)));
+const pal = BLOCKS.at(b.t);
+if (isDoor) { const isOpen = b.extra && b.extra.open; pushRotBox(quads, b.x, b.y, b.z, 0, isOpen ? 0.38 : 0, 0, isOpen ? 0 : 0.38, isOpen ? 0.18 : 0.96, 1.0, isOpen ? 0.96 : 0.18, Array.of(pal.r, pal.g, pal.b)); continue; }
+  if (b.t === 52) {
+  pushRotBox(quads, b.x, b.y, b.z, 0, 0, -0.18, 0, 0.14, 0.55, 0.14, Array.of(139, 90, 43));
+  pushRotBox(quads, b.x, b.y, b.z, 0, 0, 0.16, 0, 0.2, 0.2, 0.2, Array.of(255, 195, 30));
+  continue;
+}
+for (let i = 0; i < 6; i++) {
+const f = FACES.at(i), nb = getBlock(b.x + f.d.at(0), b.y + f.d.at(1), b.z + f.d.at(2));
+if (!isF && !isG && !isBed && !isCrop && b.t !== 46 && nb && nb.t !== 8 && nb.t !== 9 && nb.t !== 7 && nb.t !== 24 && nb.t !== 25 && nb.t !== 42 && nb.t !== 43 && nb.t !== 44 && nb.t !== 45) continue;
+if ((isF || isG) && nb && nb.t === b.t) continue;
+if (isBed && nb && (nb.t === 24 || nb.t === 25)) continue;
+if ((camX - (b.x + f.d.at(0) * 0.5)) * f.d.at(0) + (camY - (b.y + f.d.at(1) * 0.5)) * f.d.at(1) + (camZ - (b.z + f.d.at(2) * 0.5)) * f.d.at(2) <= 0) continue;
+const proj = new Array(); let sd = 0, ok = true;
+for (let j = 0; j < 4; j++) { const p = f.p.at(j), py = ((isF || isBed || isCrop || b.t === 46) && p.at(1) > 0) ? topY : p.at(1), sc = isCrop ? 0.72 : 1.0, pt = project(b.x + p.at(0) * sc, b.y + py, b.z + p.at(2) * sc); if (!pt) { ok = false; break; } proj.push(pt); sd += pt.depth; }
+if (ok) { const useS = (b.t === 0 && f.s !== 'top'); quads.push({ proj, depth: sd / 4, t: b.t, s: f.s, d: f.d, bx: b.x, bz: b.z, isT, col: shade(useS ? pal.sr : pal.r, useS ? pal.sg : pal.g, useS ? pal.sb : pal.b, f.d.at(0), f.d.at(1), f.d.at(2), sd / 4, pal.a, pal.glow, b.x, b.y, b.z) }); }
+}
+}
+}
+for (let i = 0; i < drops.length; i++) { const d = drops.at(i), pal = BLOCKS.at(d.t), isFlat = pal.food || pal.isItem; pushRotBox(quads, d.x, d.y + Math.sin(d.phase * 2) * 0.06, d.z, d.phase, 0, 0, 0, isFlat ? 0.34 : 0.28, isFlat ? 0.08 : 0.28, isFlat ? 0.26 : 0.28, Array.of(d.r, d.g, d.b)); }
+for (let i = 0; i < primedTNTs.length; i++) { const t = primedTNTs.at(i); pushRotBox(quads, t.x, t.y, t.z, 0, 0, 0, 0, 1.05, 1.05, 1.05, Math.floor(t.fuse / 5) % 2 === 0 ? Array.of(255,255,255) : Array.of(235,50,40)); }
+  for (let i = 0; i < arrows.length; i++) {
+  const ar = arrows.at(i);
+  pushRotBox(quads, ar.x, ar.y, ar.z, yaw, 0, 0, 0, 0.08, 0.08, 0.4, Array.of(220, 200, 140));
+}
+for (let i = 0; i < mobs.length; i++) {
+const m = mobs.at(i); if ((m.x - camX) * (m.x - camX) + (m.z - camZ) * (m.z - camZ) > renderR * renderR) continue;
+const sw = Math.sin(m.walkPhase) * 0.12, h = m.hurt > 0 || (m.fuse > 0 && Math.floor(m.fuse / 4) % 2 === 0);
+if (m.type === 'villager') {
+const rb = h ? Array.of(255,70,70) : Array.of(135,82,45), sk = h ? Array.of(255,110,110) : Array.of(225,178,145), pt = Array.of(75,55,40);
+pushRotBox(quads, m.x,m.y,m.z, m.yaw, -0.11,0.25,sw, 0.18,0.5,0.18, pt); pushRotBox(quads, m.x,m.y,m.z, m.yaw, 0.11,0.25,-sw, 0.18,0.5,0.18, pt);
+pushRotBox(quads, m.x,m.y,m.z, m.yaw, 0,0.85,0, 0.48,0.72,0.32, rb); pushRotBox(quads, m.x,m.y,m.z, m.yaw, 0,1.48,0, 0.44,0.54,0.44, sk);
+pushRotBox(quads, m.x,m.y,m.z, m.yaw, 0,1.36,-0.28, 0.12,0.22,0.12, Array.of(195,142,110));
+  } else if (m.type === 'zombie') {
+  const gn = h ? Array.of(255,70,70) : Array.of(80,130,65), cl = Array.of(40,120,160);
+  pushRotBox(quads, m.x,m.y,m.z, m.yaw, -0.11,0.25,sw, 0.18,0.5,0.18, cl); pushRotBox(quads, m.x,m.y,m.z, m.yaw, 0.11,0.25,-sw, 0.18,0.5,0.18, cl);
+  pushRotBox(quads, m.x,m.y,m.z, m.yaw, 0,0.85,0, 0.46,0.7,0.28, cl); pushRotBox(quads, m.x,m.y,m.z, m.yaw, 0,1.45,0, 0.46,0.46,0.46, gn);
+} else if (m.type === 'skeleton') {
+  const bn = h ? Array.of(255,90,90) : Array.of(225,225,220);
+  pushRotBox(quads, m.x,m.y,m.z, m.yaw, -0.11,0.25,sw, 0.1,0.5,0.1, bn); pushRotBox(quads, m.x,m.y,m.z, m.yaw, 0.11,0.25,-sw, 0.1,0.5,0.1, bn);
+  pushRotBox(quads, m.x,m.y,m.z, m.yaw, 0,0.85,0, 0.34,0.68,0.2, bn); pushRotBox(quads, m.x,m.y,m.z, m.yaw, 0,1.42,0, 0.42,0.42,0.42, bn);
+} else if (m.type === 'spider') {
+  const bd = h ? Array.of(255,70,70) : Array.of(45,40,40), eye = Array.of(220,30,30);
+  pushRotBox(quads, m.x,m.y,m.z, m.yaw, 0,0.32,0, 0.72,0.34,0.85, bd);
+  pushRotBox(quads, m.x,m.y,m.z, m.yaw, -0.16,0.38,-0.44, 0.1,0.08,0.04, eye); pushRotBox(quads, m.x,m.y,m.z, m.yaw, 0.16,0.38,-0.44, 0.1,0.08,0.04, eye);
+} else if (m.type === 'creeper') {
+const gr = h ? Array.of(255,255,255) : Array.of(60,175,50), bk = Array.of(20,20,20);
+pushRotBox(quads, m.x,m.y,m.z, m.yaw, -0.14,0.18,-0.16+sw, 0.18,0.36,0.18, gr); pushRotBox(quads, m.x,m.y,m.z, m.yaw, 0.14,0.18,-0.16-sw, 0.18,0.36,0.18, gr);
+pushRotBox(quads, m.x,m.y,m.z, m.yaw, -0.14,0.18,0.16-sw, 0.18,0.36,0.18, gr); pushRotBox(quads, m.x,m.y,m.z, m.yaw, 0.14,0.18,0.16+sw, 0.18,0.36,0.18, gr);
+pushRotBox(quads, m.x,m.y,m.z, m.yaw, 0,0.72,0, 0.42,0.75,0.30, gr); pushRotBox(quads, m.x,m.y,m.z, m.yaw, 0,1.32,0, 0.48,0.48,0.48, gr);
+pushRotBox(quads, m.x,m.y,m.z, m.yaw, -0.12,1.38,-0.246, 0.10,0.10,0.02, bk); pushRotBox(quads, m.x,m.y,m.z, m.yaw, 0.12,1.38,-0.246, 0.10,0.10,0.02, bk); pushRotBox(quads, m.x,m.y,m.z, m.yaw, 0,1.22,-0.246, 0.16,0.14,0.02, bk);
+} else {
+const bc = h ? Array.of(255,70,70) : Array.of(245,158,182), hc = h ? Array.of(255,90,90) : Array.of(248,175,195);
+pushRotBox(quads, m.x,m.y,m.z, m.yaw, -0.16,0.18,-0.25+sw, 0.16,0.36,0.16, bc); pushRotBox(quads, m.x,m.y,m.z, m.yaw, 0.16,0.18,-0.25-sw, 0.16,0.36,0.16, bc);
+pushRotBox(quads, m.x,m.y,m.z, m.yaw, -0.16,0.18,0.25-sw, 0.16,0.36,0.16, bc); pushRotBox(quads, m.x,m.y,m.z, m.yaw, 0.16,0.18,0.25+sw, 0.16,0.36,0.16, bc);
+pushRotBox(quads, m.x,m.y,m.z, m.yaw, 0,0.55,0.02, 0.52,0.46,0.78, bc); pushRotBox(quads, m.x,m.y,m.z, m.yaw, 0,0.72,-0.45, 0.42,0.40,0.40, hc);
+pushRotBox(quads, m.x,m.y,m.z, m.yaw, 0,0.65,-0.68, 0.22,0.14,0.08, Array.of(235,120,150));
+}
+}
+quads.sort((a, b) => {
+  // 距离几乎一样时，优先把生物（村民/猪/苦力怕）画在墙壁前面，减少穿模
+  if (Math.abs(a.depth - b.depth) < 0.35 && a.isMob !== b.isMob) return a.isMob ? 1 : -1;
+  return b.depth - a.depth;
+});
+for (let i = 0; i < quads.length; i++) {
+const q = quads.at(i); ctx.beginPath(); ctx.moveTo(q.proj.at(0).x, q.proj.at(0).y);
+for (let j = 1; j < 4; j++) ctx.lineTo(q.proj.at(j).x, q.proj.at(j).y);
+ctx.closePath(); ctx.fillStyle = q.col; ctx.fill();
+if (q.isMob) { ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 0.8; ctx.stroke(); continue; }
+drawTexture(q, nowSec);
+if ((q.t !== 8 && q.t !== 9) || q.isT) { ctx.strokeStyle = q.isT ? '#000' : 'rgba(0,0,0,0.18)'; ctx.lineWidth = q.isT ? 2.5 : 1; ctx.stroke(); }
+}
+for (let i = 0; i < particles.length; i++) {
+  const p = particles.at(i), pt = project(p.x, p.y, p.z);
+  if (!pt) continue;
+
+if (p.color === '#64b5f6' || p.color === '#ffffff') {
+    let blocked = false;
+    // 1. 检查这滴雨自己头顶有没有屋顶（屋里/矿洞的雨不画）
+    for (let cy = Math.round(p.y); cy <= 24; cy++) {
+      if (isSolidAt(Math.round(p.x), cy, Math.round(p.z))) { blocked = true; break; }
+    }
+    if (blocked) continue;
+
+    // 2. 检查从你眼睛到这滴雨之间，有没有被墙壁挡住（每0.25格精细检测，防穿墙）
+    const dist = Math.hypot(p.x - camX, p.y - camY, p.z - camZ);
+    const steps = Math.ceil(dist * 4);
+    for (let s = 1; s < steps; s++) {
+      const t = s / steps;
+      const rx = Math.round(camX + (p.x - camX) * t);
+      const ry = Math.round(camY + (p.y - camY) * t);
+      const rz = Math.round(camZ + (p.z - camZ) * t);
+      if (isSolidAt(rx, ry, rz)) { blocked = true; break; }
+    }
+    if (blocked) continue;
+  }
+  const sz = Math.max(3, 130 / pt.depth);
+  ctx.fillStyle = p.color;
+  ctx.fillRect(pt.x - sz * 0.5, pt.y - sz * 0.5, sz, sz);
+}
+}
+  function saveGame() {
+  try {
+    const blocks = [];
+    columns.forEach((col, key) => {
+      const [x, z] = key.split(',').map(Number);
+      col.forEach((b, y) => blocks.push([x, y, z, b.t, b.level, b.falling ? 1 : 0, b.extra]));
+    });
+    const data = {
+      camX, camY, camZ, yaw, pitch, dayCount, gameTime,
+      playerHp, playerFood, isSurvival,
+      survivalHotbar, creativeHotbar,
+      survBag: Array.from(survBag.entries()),
+      toolDur: Array.from(toolDur.entries()),
+      blocks
+    };
+    localStorage.setItem('mc_sandbox_save', JSON.stringify(data));
+    notify('存档成功！按 P 键可随时读档', 1800);
+  } catch (err) {
+    notify('存档失败（地图可能过大超出浏览器容量）', 2000);
+  }
+}
+
+function loadGame() {
+  const raw = localStorage.getItem('mc_sandbox_save');
+  if (!raw) { notify('未找到存档！按 K 键先保存', 1600); return; }
+  const data = JSON.parse(raw);
+  camX = data.camX; camY = data.camY; camZ = data.camZ;
+  yaw = data.yaw; pitch = data.pitch;
+  dayCount = data.dayCount; gameTime = data.gameTime;
+  playerHp = data.playerHp; playerFood = data.playerFood;
+  isSurvival = data.isSurvival;
+  survivalHotbar.splice(0, 9, ...data.survivalHotbar);
+  creativeHotbar.splice(0, 9, ...data.creativeHotbar);
+  survBag.clear(); data.survBag.forEach(([k, v]) => survBag.set(k, v));
+  toolDur.clear(); data.toolDur.forEach(([k, v]) => toolDur.set(k, v));
+  columns.clear();
+  data.blocks.forEach(([x, y, z, t, lv, fl, ex]) => {
+    getCol(x, z).set(y, { x, y, z, t, level: lv, falling: Boolean(fl), extra: ex });
+  });
+  barsEl.style.display = isSurvival ? 'flex' : 'none';
+  updateBars(); renderHUD();
+  notify('读档成功！已恢复至第 ' + dayCount + ' 天', 1800);
+}
+  // ===== 自动检测设备 & 手机触控支持 =====
+const isTouchDevice = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+const isSmallScreen = window.innerWidth <= 900 || window.matchMedia('(pointer: coarse)').matches;
+const mobileControls = document.getElementById('mobileControls');
+
+if (isTouchDevice && isSmallScreen) {
+  mobileControls.style.display = 'block';
+  document.getElementById('help').style.display = 'none'; // 手机上隐藏键盘提示
+}
+
+// 如果平板外接了实体键盘，只要按下键盘就自动隐藏虚拟按钮
+window.addEventListener('keydown', () => {
+  if (mobileControls.style.display === 'block') mobileControls.style.display = 'none';
+});
+
+// 绑定方向键和跳跃按钮（按住生效，松开停止）
+document.querySelectorAll('.mBtn[data-key]').forEach(btn => {
+  const code = btn.dataset.key;
+  btn.addEventListener('touchstart', e => { e.preventDefault(); keys.set(code, true); }, { passive: false });
+  btn.addEventListener('touchend', e => { e.preventDefault(); keys.set(code, false); }, { passive: false });
+  btn.addEventListener('touchcancel', e => { e.preventDefault(); keys.set(code, false); }, { passive: false });
+});
+
+// 绑定“飞行”和“切换生存/创造”按钮
+document.getElementById('mModeBtn').addEventListener('touchstart', e => {
+  e.preventDefault();
+  toggleMode();
+  e.target.textContent = isSurvival ? '创造' : '生存';
+}, { passive: false });
+
+document.getElementById('mFlyBtn').addEventListener('touchstart', e => {
+  e.preventDefault();
+  toggleFly();
+}, { passive: false });
+
+// 屏幕手势：滑动转视角 / 单击放方块 / 长按挖或吃
+let touchLookId = null, lastTX = 0, lastTY = 0;
+let touchMoved = false, longPressTimer = null, isLongPressing = false;
+let repeatBreakTimer = null;
+function clearLongPress() {
+  if (longPressTimer) { clearTimeout(longPressTimer); longPressTimer = null; }
+  if (repeatBreakTimer) { clearInterval(repeatBreakTimer); repeatBreakTimer = null; }
+}
+canvas.addEventListener('touchstart', e => {
+  if (bagOpen || craftOpen || isSleeping || isDead) return;
+  e.preventDefault();
+  const t = e.changedTouches[0];
+  touchLookId = t.identifier;
+  lastTX = t.clientX;
+  lastTY = t.clientY;
+  touchMoved = false;
+  isLongPressing = false;
+
+  // 长按 320 毫秒：食物就吃，否则就挖方块/打生物
+  clearLongPress();
+  longPressTimer = setTimeout(() => {
+    if (touchMoved) return;
+    isLongPressing = true;
+    const heldIdx = curHotbar().at(activeSlot);
+    const held = heldIdx >= 0 ? BLOCKS.at(heldIdx) : {};
+    if (held.food && !held.isCrop) {
+      isEating = true;
+      eatTimer = 0;
+      } else {
+if (!isSurvival) {
+  doAction('break');
+  // 创造模式：长按每 180 毫秒连续挖下一个方块
+  repeatBreakTimer = setInterval(() => {
+    if (!isLongPressing || touchMoved || bagOpen || craftOpen || isDead) {
+      clearLongPress();
+      return;
+    }
+    doAction('break');
+  }, 180);
+} else {
+  const res = raycast();
+  if (res && res.mob) doAction('break');
+  else { isMining = true; mineProg = 0; mineKey = ''; }
+}
+    }
+  }, 320);
+}, { passive: false });
+
+canvas.addEventListener('touchmove', e => {
+  if (touchLookId === null || bagOpen || craftOpen || isSleeping || isDead) return;
+  for (let i = 0; i < e.changedTouches.length; i++) {
+    const t = e.changedTouches[i];
+    if (t.identifier === touchLookId) {
+      const dx = t.clientX - lastTX, dy = t.clientY - lastTY;
+      if (Math.hypot(dx, dy) > 6) {
+        touchMoved = true;
+        clearLongPress(); // 只要开始滑动转视角，就取消长按触发
+      }
+      yaw -= dx * 0.0055;
+      pitch = Math.max(-1.45, Math.min(1.45, pitch - dy * 0.0055));
+      lastTX = t.clientX;
+      lastTY = t.clientY;
+      break;
+    }
+  }
+}, { passive: true });
+
+canvas.addEventListener('touchend', e => {
+  for (let i = 0; i < e.changedTouches.length; i++) {
+    if (e.changedTouches[i].identifier === touchLookId) {
+      clearLongPress();
+      // 如果没滑动也没触发长按，那就是“单击” -> 放方块/开门/射箭/用工作台
+      if (!touchMoved && !isLongPressing) {
+        doAction('place');
+      }
+      // 松手停止挖掘和进食
+      isMining = false; mineProg = 0; mineWrap.style.display = 'none';
+      isEating = false; eatTimer = 0;
+      touchLookId = null;
+      isLongPressing = false;
+      break;
+    }
+  }
+});
+loop();
+</script>
+</body>
+</html>
